@@ -228,8 +228,13 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
         setState(() {
           if (updatesResponse['success'] == true) {
             final allUpdates = AppUpdate.fromList(updatesResponse['updates']);
-            _latestInsights =
-                allUpdates.where((u) => u.published).take(3).toList();
+            final exclusive =
+                allUpdates.where((u) => u.published && u.isExclusive).toList();
+            _latestInsights = (exclusive.isNotEmpty
+                    ? exclusive
+                    : allUpdates.where((u) => u.published).toList())
+                .take(3)
+                .toList();
             if (_latestInsights.isNotEmpty) {
               _checkAndNotifyNewInsight(_latestInsights.first);
             }
@@ -319,266 +324,11 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                         _buildTpQuickStrip(context),
                         const SizedBox(height: 22),
                         _buildTrustBanner(context, state),
+                        const SizedBox(height: 22),
+                        _buildDholeraDefinitionCard(context, isDark),
                         const SizedBox(height: 20),
                         _buildLatestNewsBanner(context),
-                        const SizedBox(height: 28),
-                        _buildSectionTitle(
-                          context,
-                          state.translate('benefits_title'),
-                        ),
-                        const SizedBox(height: 14),
-                        _buildFeatureCard(
-                          context,
-                          Icons.map_rounded,
-                          state.translate('verified_maps'),
-                          state.translate('strategic_loc_desc'),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const TpMapsPage(),
-                            ),
-                          ),
-                        ),
-                        _buildFeatureCard(
-                          context,
-                          Icons.trending_up_rounded,
-                          state.translate('realtime_updates'),
-                          state.translate('featured_insights_desc'),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ProjectsPage(),
-                            ),
-                          ),
-                        ),
-                        _buildFeatureCard(
-                          context,
-                          Icons.calculate_rounded,
-                          state.translate('fee_calculator'),
-                          state.translate('compliance_verification'),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ClearanceEnginePage(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        _buildSectionTitle(context, 'Investment Resources'),
-                        const SizedBox(height: 14),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.real_estate_agent_rounded,
-                                  'Plots for Sale',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const PlotsForSalePage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.menu_book_rounded,
-                                  'Investment Guide',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const InvestmentGuidePage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFeatureCard(
-                          context,
-                          Icons.account_balance_wallet_rounded,
-                          'Government Schemes',
-                          'Explore Gujarat Government and Central Government subsidies for Dholera.',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const GovernmentSchemesPage(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        _buildSectionTitle(context, 'Core Infrastructure'),
-                        const SizedBox(height: 14),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.airplanemode_active_rounded,
-                                  'Airport',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const AirportPage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.construction_rounded,
-                                  'Trunk Infra',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const InfrastructurePage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.location_city_rounded,
-                                  'Smart City Features',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const SmartCityPage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildSmallCard(
-                                  context,
-                                  Icons.directions_car_rounded,
-                                  'Travel & Lifestyle',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const TravelLifestylePage(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        _buildSectionTitle(context, 'Official Directories'),
-                        const SizedBox(height: 14),
-                        _buildFeatureCard(
-                          context,
-                          Icons.account_balance_rounded,
-                          'Government Portals',
-                          'Direct access to DSIRDA, RERA, and Land Records.',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PortalsPage(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: _buildSectionTitle(
-                                context,
-                                state.translate('featured_insights'),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const UpdatesPage(),
-                                ),
-                              ),
-                              child: const Text(
-                                'SEE ALL',
-                                style: TextStyle(
-                                  color: Color(0xFFFF7A00),
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        if (_isInsightsLoading)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: CircularProgressIndicator(
-                                color: Color(0xFFFF7A00),
-                              ),
-                            ),
-                          )
-                        else if (_latestInsights.isEmpty)
-                          Text(
-                            'No recent updates available.',
-                            style: TextStyle(
-                              color: isDark
-                                  ? Colors.grey[400]
-                                  : Colors.grey[600],
-                            ),
-                          )
-                        else
-                          ..._latestInsights.map(
-                            (u) => _buildInsightCard(context, u),
-                          ),
-                        const SizedBox(height: 26),
-                        _buildSectionTitle(context, 'Featured Developments'),
-                        const SizedBox(height: 14),
-                        if (_isInsightsLoading)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: CircularProgressIndicator(
-                                color: Color(0xFFFF7A00),
-                              ),
-                            ),
-                          )
-                        else if (_featuredProjects.isEmpty)
-                          Text(
-                            'No projects available.',
-                            style: TextStyle(
-                              color: isDark
-                                  ? Colors.grey[400]
-                                  : Colors.grey[600],
-                            ),
-                          )
-                        else
-                          _buildFeaturedProjects(context, state),
-                        const SizedBox(height: 28),
-                        _buildSiteVisitForm(context, state),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 24),
                         Center(
                           child: Wrap(
                             spacing: 16,
@@ -1067,6 +817,91 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDholeraDefinitionCard(BuildContext context, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF7A00).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              'WHAT IS DHOLERA SIR?',
+              style: TextStyle(
+                color: Color(0xFFFF7A00),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.0,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'India\'s First Greenfield Smart City (920 sq km)',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Planned under the Delhi–Mumbai Industrial Corridor (DMIC) with a 22.5 sq km plug-and-play Activation Area, Dholera International Airport, Tata Semiconductor Fab, and 109-km Ahmedabad–Dholera Expressway.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: isDark ? Colors.grey[300] : Colors.grey[700],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AppExclusiveNewsPage()),
+              ),
+              icon: const Icon(Icons.workspace_premium_rounded, size: 18),
+              label: const Text('OPEN APP-EXCLUSIVE BRIEFINGS'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF7A00),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

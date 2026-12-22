@@ -46,6 +46,9 @@ class AppUpdate {
   static String? normalizeMediaUrl(String? rawUrl) {
     final raw = rawUrl?.trim();
     if (raw == null || raw.isEmpty) return null;
+    if (raw.toLowerCase().contains('dholerahub.com')) {
+      return null;
+    }
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return raw;
     }
@@ -63,7 +66,9 @@ class AppUpdate {
     if (lower.startsWith('blogs%20images/') ||
         lower.startsWith('blogs images/') ||
         lower.startsWith('/blogs%20images/') ||
-        lower.startsWith('/blogs images/')) {
+        lower.startsWith('/blogs images/') ||
+        lower.startsWith('images/blogs/') ||
+        lower.startsWith('/images/blogs/')) {
       final fileName = cleaned.split('/').last;
       return '$baseOrigin/uploads/images/$fileName';
     }
