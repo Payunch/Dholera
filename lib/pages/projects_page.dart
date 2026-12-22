@@ -232,20 +232,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  child: Image.network(
-                    project.image != null && project.image!.startsWith('http')
-                        ? project.image!
-                        : 'https://api.dholeraplatform.com${project.image}',
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      'assets/images/ui_blueprint.png',
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  child: _buildProjectImage(project.image),
                 ),
                 Positioned(
                   top: 14,
@@ -348,5 +335,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildProjectImage(String? rawImage) {
+    const fallbackAsset = 'assets/images/dholera-smart-city-residential-tp-2026.jpg';
+    final img = (rawImage ?? '').trim();
+    if (img.isEmpty) {
+      return Image.asset(fallbackAsset, height: 180, width: double.infinity, fit: BoxFit.cover);
+    }
+    if (img.startsWith('assets/')) {
+      return Image.asset(img, height: 180, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(fallbackAsset, height: 180, width: double.infinity, fit: BoxFit.cover));
+    }
+    final url = img.startsWith('http') ? img : 'https://api.dholeraplatform.com' + (img.startsWith('/') ? img : '/$img');
+    return Image.network(url, height: 180, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(fallbackAsset, height: 180, width: double.infinity, fit: BoxFit.cover));
   }
 }

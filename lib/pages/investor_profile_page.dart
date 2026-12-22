@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
+import 'package:flutter/foundation.dart';
 import '../blocs/localization/localization_bloc.dart';
 import '../blocs/localization/localization_event.dart';
 import '../blocs/localization/localization_state.dart';
@@ -252,6 +253,178 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
     );
   }
 
+  Future<void> _showEditProfileSheet(
+    BuildContext context,
+    String currentName,
+    String currentEmail,
+    bool isDark,
+  ) async {
+    final nameController = TextEditingController(text: currentName);
+    final emailController = TextEditingController(text: currentEmail);
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    String? errMsg;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'EDIT INVESTOR PROFILE',
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    letterSpacing: 1.2,
+                    color: const Color(0xFFFF7A00),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: nameController,
+                  decoration: InputDecoration(
+                    labelText: 'Full Name',
+                    prefixIcon: const Icon(Icons.person_outline),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  validator: (v) => (v == null || v.trim().length < 2)
+                      ? 'Enter at least 2 characters'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'Email Address',
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  validator: (v) {
+                    final val = (v ?? '').trim();
+                    if (val.isEmpty ||
+                        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(val)) {
+                      return 'Enter a valid email address';
+                    }
+                    return null;
+                  },
+                ),
+                if (errMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    errMsg!,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: saving ? null : () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                if (!formKey.currentState!.validate()) return;
+                                setModalState(() {
+                                  saving = true;
+                                  errMsg = null;
+                                });
+                                final res = await _apiService.updateUserProfile(
+                                  name: nameController.text.trim(),
+                                  email: emailController.text.trim(),
+                                );
+                                if (!ctx.mounted) return;
+                                if (res['success'] == true) {
+                                  if (mounted) {
+                                    context.read<AuthBloc>().add(
+                                          AuthProfileUpdated(
+                                            userName: nameController.text.trim(),
+                                            userEmail:
+                                                emailController.text.trim().toLowerCase(),
+                                          ),
+                                        );
+                                  }
+                                  Navigator.pop(ctx);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'Profile updated and synced to your account & CRM.'),
+                                        backgroundColor: Color(0xFF16A34A),
+                                      ),
+                                    );
+                                  }
+                                } else {
+                                  setModalState(() {
+                                    saving = false;
+                                    errMsg = res['error']?.toString() ??
+                                        'Update failed';
+                                  });
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF7A00),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Save Changes'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _launchUrl(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
@@ -379,6 +552,22 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Edit Name & Email',
+                  onPressed: () => _showEditProfileSheet(context, userName, userEmail, isDark),
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF7A00).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: Color(0xFFFF7A00),
+                    ),
                   ),
                 ),
               ],

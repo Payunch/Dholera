@@ -28,3 +28,16 @@ class AuthLoginRequested extends AuthEvent {
 class AuthLogoutRequested extends AuthEvent {}
 
 class AuthCheckRequested extends AuthEvent {}
+
+class AuthProfileUpdated extends AuthEvent {
+  final String userName;
+  final String userEmail;
+
+  const AuthProfileUpdated({
+    required this.userName,
+    required this.userEmail,
+  });
+
+  @override
+  List<Object?> get props => [userName, userEmail];
+}

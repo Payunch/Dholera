@@ -62,6 +62,20 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
       );
     });
 
+    on<AuthProfileUpdated>((event, emit) async {
+      await _api.saveUserInfo(
+        name: event.userName,
+        role: state.role.name,
+        email: event.userEmail,
+      );
+      emit(
+        state.copyWith(
+          userName: event.userName,
+          userEmail: event.userEmail,
+        ),
+      );
+    });
+
     on<AuthCheckRequested>((event, emit) async {
       final expectedRole = AppTargetConfig.isAdmin
           ? AppRole.adminOwner

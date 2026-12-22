@@ -130,8 +130,44 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/
     - assets/l10n/
+    - assets/images/345-1-e1777985454613-300x271.jpeg
+    - assets/images/about_banner.png
+    - assets/images/airportFeatureimage.webp
+    - assets/images/airportVision.webp
+    - assets/images/arialviewdholeraexpress.webp
+    - assets/images/bliss_grandeur.jpg
+    - assets/images/dholera_landscape_wide.png
+    - assets/images/dholera_lifestyle_square.png
+    - assets/images/dholera-activation-area-abcd-building-2026.jpg
+    - assets/images/dholera-activation-area-utility-plots-2026.jpg
+    - assets/images/dholera-airport-aviation-corridor-plots-2026.jpg
+    - assets/images/dholeraexpress.webp
+    - assets/images/dholera-expressway-connectivity-2026.jpg
+    - assets/images/dholera-international-airport-runway-2026.jpg
+    - assets/images/dholera-metro-transit-corridor-2026.jpg
+    - assets/images/dholera-semiconductor-ancillary-campus-2026.jpg
+    - assets/images/dholerasirGujrat.webp
+    - assets/images/dholera-smart-city-residential-tp-2026.jpg
+    - assets/images/dholera-solar-park-grid-substation-2026.jpg
+    - assets/images/dream-world-city.jpg
+    - assets/images/expressHighway.webp
+    - assets/images/fghj-300x200.jpeg
+    - assets/images/free-visit.png
+    - assets/images/futuristic_dholera.png
+    - assets/images/larsen-toubro.png
+    - assets/images/logo.png
+    - assets/images/navagam/hero-cover.png
+    - assets/images/ng.png
+    - assets/images/renew.png
+    - assets/images/strategic-location.png
+    - assets/images/sub1.png
+    - assets/images/tata.png
+    - assets/images/torrent.png
+    - assets/images/ui_blueprint.png
+    - assets/images/ui_infrastructure.png
+    - assets/images/ui_lifestyle.png
+    - assets/images/vedanta.png
 
 
   # To add assets to your application, add an assets section, like this:

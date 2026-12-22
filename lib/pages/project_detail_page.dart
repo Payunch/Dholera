@@ -94,16 +94,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                   onPressed: () => Navigator.pop(context),
                 ),
                 flexibleSpace: FlexibleSpaceBar(
-                  background: Image.network(
-                    widget.project.image != null && widget.project.image!.startsWith('http')
-                        ? widget.project.image!
-                        : 'https://api.dholeraplatform.com${widget.project.image}',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      'assets/images/ui_blueprint.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  background: _buildProjectHeroImage(widget.project.image),
                 ),
               ),
               SliverToBoxAdapter(
@@ -381,5 +372,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     if (await canLaunchUrl(url)) {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     }
+  }
+
+  Widget _buildProjectHeroImage(String? rawImage) {
+    const fallbackAsset = 'assets/images/dholera-smart-city-residential-tp-2026.jpg';
+    final img = (rawImage ?? '').trim();
+    if (img.isEmpty) {
+      return Image.asset(fallbackAsset, fit: BoxFit.cover);
+    }
+    if (img.startsWith('assets/')) {
+      return Image.asset(img, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(fallbackAsset, fit: BoxFit.cover));
+    }
+    final url = img.startsWith('http') ? img : 'https://api.dholeraplatform.com' + (img.startsWith('/') ? img : '/$img');
+    return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(fallbackAsset, fit: BoxFit.cover));
   }
 }

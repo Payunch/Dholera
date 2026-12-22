@@ -502,6 +502,35 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> updateUserProfile({
+    required String name,
+    required String email,
+  }) async {
+    try {
+      final response = await _retryIfUnauthorized(() async => await http
+          .patch(
+            Uri.parse('${ApiConfig.apiBaseUrl}/user-auth/profile'),
+            headers: await getMutationHeaders(),
+            body: jsonEncode({
+              'name': name.trim(),
+              'email': email.trim().toLowerCase(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15)));
+      final res = _handleJsonResponse(response);
+      if (res['success'] == true && res['user'] is Map) {
+        final u = res['user'] as Map;
+        await saveUserInfo(
+          name: (u['name'] ?? name).toString(),
+          role: 'userInvestor',
+          email: (u['email'] ?? email).toString(),
+        );
+      }
+      return res;
+    } catch (e) {
+      return _handleRequestError(e);
+    }
+  }
   Future<Map<String, dynamic>> updateUserConsent(bool consent) async {
     try {
       final token = await getAuthToken();
@@ -1736,30 +1765,67 @@ class ApiService {
       'projects': [
         {
           'id': 1,
-          'slug': 'dholera-smart-city',
-          'name': 'Dholera Smart City Phase 1',
+          'slug': 'navagam-airport-zone-plots',
+          'name': 'Navagam Airport Zone NA Plots',
           'category': 'Residential',
-          'taglineKey': 'smart_city_tagline',
-          'descKey': 'smart_city_desc',
-          'location': 'DSIR',
-          'image': 'assets/images/about_banner.png',
+          'taglineKey': 'Collector NA Plots • Opposite Dholera International Airport',
+          'descKey': 'Clear-title Collector NA & NOC residential plots in Navagam (TP-01) with wide internal roads and direct NH-751 expressway access.',
+          'plotSizes': '150 - 500 Sq.Yd',
+          'offering': 'Collector NA / RERA Clear',
+          'roadWidth': '18m - 30m TP Roads',
+          'zoning': 'Residential TP1',
+          'location': 'Navagam, Dholera SIR',
+          'image': 'assets/images/navagam/hero-cover.png',
           'reraApproved': true,
         },
         {
           'id': 2,
-          'slug': 'tata-solar',
-          'name': 'Tata Solar Plant',
+          'slug': 'dholera-tp2-smart-residency',
+          'name': 'Dholera TP2 Smart Residency',
+          'category': 'Residential',
+          'taglineKey': 'Activation Zone Ready-to-Build Plots • Near ABCD Building',
+          'descKey': 'Prime residential plotting inside Dholera SIR Activation Area (TP2) featuring underground utilities, SCADA smart grid, and 24x7 water.',
+          'plotSizes': '200 - 450 Sq.Yd',
+          'offering': 'NA / NOC Clear Title',
+          'roadWidth': '24m - 40m',
+          'zoning': 'Residential Zone (TP2)',
+          'location': 'TP 2, Activation Area, DSIR',
+          'image': 'assets/images/dholera-smart-city-residential-tp-2026.jpg',
+          'reraApproved': true,
+        },
+        {
+          'id': 3,
+          'slug': 'activation-area-commercial-hub',
+          'name': 'Activation Area Commercial Hub',
+          'category': 'Commercial',
+          'taglineKey': 'High-Street & Corporate Plots • ABCD District',
+          'descKey': 'High-FSI commercial and mixed-use plots adjacent to the ABCD Administrative Building and Tata Semiconductor ancillary corridor.',
+          'plotSizes': '500 - 2000 Sq.Yd',
+          'offering': 'High-FSI Commercial Zone',
+          'roadWidth': '45m - 55m',
+          'zoning': 'Commercial / High-Access Corridor',
+          'location': 'ABCD Zone, Dholera SIR',
+          'image': 'assets/images/dholera-activation-area-abcd-building-2026.jpg',
+          'reraApproved': true,
+        },
+        {
+          'id': 4,
+          'slug': 'airport-aviation-logistics-park',
+          'name': 'Aviation & Expressway Logistics Plots',
           'category': 'Industrial',
-          'taglineKey': 'tata_tagline',
-          'descKey': 'tata_desc',
-          'location': 'Industrial Zone',
-          'image': 'assets/images/tata.png',
-          'reraApproved': false,
+          'taglineKey': 'NH-751 Frontage • Cargo & Warehousing Zone',
+          'descKey': 'Plug-and-play industrial and logistics plots positioned along the Ahmedabad-Dholera Expressway and Navagam Cargo Terminal.',
+          'plotSizes': '1000 - 5000 Sq.Yd',
+          'offering': 'GIDC / DSIRDA Industrial',
+          'roadWidth': '55m - 70m',
+          'zoning': 'Industrial & Logistics Zone',
+          'location': 'TP 1 Expressway Corridor, DSIR',
+          'image': 'assets/images/dholera-airport-aviation-corridor-plots-2026.jpg',
+          'reraApproved': true,
         },
       ],
     };
   }
-
   Map<String, dynamic> _getMockTpMaps() {
     return {
       'success': true,
