@@ -27,7 +27,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       title: 'Smart Analytics',
       description:
           'Track Dholera\'s growth with precision data and investment insights.',
-      image: 'assets/images/sub2.png',
+      image: 'assets/images/ui_infrastructure.png',
     ),
     OnboardingItem(
       title: 'Priority Connection',

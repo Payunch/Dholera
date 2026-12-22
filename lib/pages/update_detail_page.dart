@@ -289,8 +289,46 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                   else
                     Html(
                       data: update.content.isNotEmpty
-                          ? update.content
+                          ? _normalizeHtmlImages(update.content)
                           : '<p>No content details found for this update.</p>',
+                      extensions: [
+                        TagExtension(
+                          tagsToExtend: {'img'},
+                          builder: (extensionContext) {
+                            final rawSrc = extensionContext.attributes['src'];
+                            final resolved = AppUpdate.normalizeMediaUrl(rawSrc);
+                            if (resolved == null) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.network(
+                                  resolved,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, progress) {
+                                    if (progress == null) return child;
+                                    return Container(
+                                      height: 180,
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : const Color(0xFFF1F5F9),
+                                      child: const Center(
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Color(0xFFFF7A00),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (_, __, ___) =>
+                                      const SizedBox.shrink(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                       style: {
                         "body": Style(
                           fontSize: FontSize(15),
@@ -412,11 +450,28 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
     );
   }
 
+  String _normalizeHtmlImages(String html) {
+    return html.replaceAllMapped(
+      RegExp(r'(<img\b[^>]*?\bsrc=["\x27])([^"\x27]+)(["\x27])', caseSensitive: false),
+      (match) {
+        final prefix = match.group(1)!;
+        final src = match.group(2)!;
+        final suffix = match.group(3)!;
+        final normalized = AppUpdate.normalizeMediaUrl(src) ?? src;
+        return '$prefix$normalized$suffix';
+      },
+    );
+  }
+
   Widget _buildPlaceholder() {
-    return Container(
-      color: const Color(0xFF0F172A),
-      child: const Center(
-        child: Icon(Icons.apartment_rounded, color: Colors.white30, size: 64),
+    return Image.asset(
+      'assets/images/dholera-expressway-connectivity-2026.jpg',
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => Container(
+        color: const Color(0xFF0F172A),
+        child: const Center(
+          child: Icon(Icons.apartment_rounded, color: Colors.white30, size: 64),
+        ),
       ),
     );
   }

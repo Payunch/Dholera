@@ -41,8 +41,10 @@ class AppUpdate {
     this.author,
   });
 
-  String? get resolvedImageUrl {
-    final raw = imageUrl?.trim();
+  String? get resolvedImageUrl => normalizeMediaUrl(imageUrl);
+
+  static String? normalizeMediaUrl(String? rawUrl) {
+    final raw = rawUrl?.trim();
     if (raw == null || raw.isEmpty) return null;
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return raw;
@@ -51,7 +53,22 @@ class AppUpdate {
     final baseOrigin = Uri.parse(
       ApiConfig.apiBaseUrl,
     ).replace(path: '').toString();
-    final normalized = raw.startsWith('/') ? raw : '/$raw';
+
+    var cleaned = raw;
+    while (cleaned.startsWith('../') || cleaned.startsWith('./')) {
+      cleaned = cleaned.replaceFirst(RegExp(r'^\.\.?/'), '');
+    }
+
+    final lower = cleaned.toLowerCase();
+    if (lower.startsWith('blogs%20images/') ||
+        lower.startsWith('blogs images/') ||
+        lower.startsWith('/blogs%20images/') ||
+        lower.startsWith('/blogs images/')) {
+      final fileName = cleaned.split('/').last;
+      return '$baseOrigin/uploads/images/$fileName';
+    }
+
+    final normalized = cleaned.startsWith('/') ? cleaned : '/$cleaned';
     return '$baseOrigin$normalized';
   }
 
