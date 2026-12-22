@@ -184,6 +184,7 @@ class _InvestorOnboardingSetupPageState
           isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
         elevation: 0,
         title: Text(
           widget.isEditing
@@ -237,11 +238,13 @@ class _InvestorOnboardingSetupPageState
                         color: const Color(0xFFFF7A00).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text(
-                        'STEP 2 OF 2 • INVESTOR PROFILE',
-                        style: TextStyle(
+                      child: Text(
+                        widget.isEditing
+                            ? 'EDIT PREFERENCES'
+                            : 'STEP 2 OF 2 • INVESTOR PROFILE',
+                        style: const TextStyle(
                           color: Color(0xFFFF7A00),
-                          fontSize: 10,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1,
                         ),

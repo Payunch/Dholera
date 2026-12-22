@@ -14,13 +14,24 @@ class LocalizationBloc extends Bloc<LocalizationEvent, LocalizationState> {
   }
 
   Future<Map<String, String>> _loadLocalTranslations(String langCode) async {
+    final Map<String, String> merged = {};
+    if (langCode != 'en') {
+      try {
+        final String enResponse = await rootBundle.loadString('assets/l10n/en.json');
+        final enData = json.decode(enResponse);
+        if (enData is Map) {
+          merged.addAll(Map<String, String>.from(enData));
+        }
+      } catch (_) {}
+    }
     try {
       final String response = await rootBundle.loadString('assets/l10n/$langCode.json');
-      final data = await json.decode(response);
-      return Map<String, String>.from(data);
-    } catch (e) {
-      return {};
-    }
+      final data = json.decode(response);
+      if (data is Map) {
+        merged.addAll(Map<String, String>.from(data));
+      }
+    } catch (_) {}
+    return merged;
   }
 
   Future<void> _onLocalizationChanged(LocalizationChanged event, Emitter<LocalizationState> emit) async {

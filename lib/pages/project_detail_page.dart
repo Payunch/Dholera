@@ -112,40 +112,47 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFF7A00).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              widget.project.category.toUpperCase(),
-                              style: const TextStyle(
-                                color: Color(0xFFFF7A00),
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF7A00).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                widget.project.category.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Color(0xFFFF7A00),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          ),
-                          if (widget.project.reraApproved)
-                            const Row(
-                              children: [
-                                Icon(Icons.verified, color: Color(0xFF16A34A), size: 16),
-                                SizedBox(width: 4),
-                                Text(
-                                  'RERA VERIFIED',
-                                  style: TextStyle(
-                                    color: Color(0xFF16A34A),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                            if (widget.project.reraApproved)
+                              const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.verified, color: Color(0xFF16A34A), size: 16),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'RERA VERIFIED',
+                                    style: TextStyle(
+                                      color: Color(0xFF16A34A),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                        ],
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -179,14 +186,14 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           color: isDark ? Colors.grey[300] : Colors.black87,
                         ),
                       ),
-                      const SizedBox(height: 100),
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
               ),
             ],
           ),
-          bottomSheet: _buildBottomActions(context, isDark),
+          bottomNavigationBar: _buildBottomActions(context, isDark),
         );
       },
     );
@@ -205,36 +212,63 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   }
 
   Widget _buildSpecGrid(bool isDark) {
+    final items = [
+      (Icons.straighten, 'Plot Sizes', widget.project.plotSizes ?? 'N/A'),
+      (Icons.home_work, 'Offering', widget.project.offering ?? 'N/A'),
+      (Icons.add_road, 'Road Width', widget.project.roadWidth ?? 'N/A'),
+      (Icons.layers, 'Zoning', widget.project.zoning ?? 'N/A'),
+    ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 500 ? 3 : 2;
-        return GridView.count(
-          crossAxisCount: crossAxisCount,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 2.1,
-          children: [
-            _buildSpecItem(Icons.straighten, 'Plot Sizes', widget.project.plotSizes ?? 'N/A', isDark),
-            _buildSpecItem(Icons.home_work, 'Offering', widget.project.offering ?? 'N/A', isDark),
-            _buildSpecItem(Icons.add_road, 'Road Width', widget.project.roadWidth ?? 'N/A', isDark),
-            _buildSpecItem(Icons.layers, 'Zoning', widget.project.zoning ?? 'N/A', isDark),
-          ],
-        );
+        final columns = constraints.maxWidth > 500
+            ? 3
+            : (constraints.maxWidth < 260 ? 1 : 2);
+        final rows = <Widget>[];
+        for (int i = 0; i < items.length; i += columns) {
+          final rowItems = items.skip(i).take(columns).toList();
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int j = 0; j < columns; j++) ...[
+                    if (j > 0) const SizedBox(width: 12),
+                    Expanded(
+                      child: j < rowItems.length
+                          ? _buildSpecItem(
+                              rowItems[j].$1,
+                              rowItems[j].$2,
+                              rowItems[j].$3,
+                              isDark,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+          if (i + columns < items.length) {
+            rows.add(const SizedBox(height: 12));
+          }
+        }
+        return Column(children: rows);
       },
     );
   }
 
   Widget _buildSpecItem(IconData icon, String label, String value, bool isDark) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1C2541) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? const Color(0xFF3A506B) : Colors.grey[200]!),
+        border: Border.all(
+          color: isDark ? const Color(0xFF3A506B) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 20, color: const Color(0xFFFF7A00)),
           const SizedBox(width: 10),
@@ -242,22 +276,25 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 10.5,
                     color: isDark ? Colors.grey[400] : Colors.grey[600],
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   value,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ],
             ),
@@ -282,19 +319,29 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         ],
       ),
       child: SafeArea(
+        top: false,
         child: Row(
           children: [
             Expanded(
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _launchWhatsapp,
-                icon: const Icon(Icons.chat_bubble, size: 18),
-                label: const Text('WHATSAPP INQUIRY'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF25D366),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+                ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.chat_bubble, size: 18),
+                      SizedBox(width: 8),
+                      Text('WHATSAPP INQUIRY', maxLines: 1),
+                    ],
+                  ),
                 ),
               ),
             ),

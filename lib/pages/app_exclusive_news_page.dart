@@ -128,9 +128,9 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                       color: Colors.orange,
                       onRefresh: _fetchUpdates,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(16),
                         itemCount: _updates.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 20),
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
                         itemBuilder: (context, index) {
                           final update = _updates[index];
                           return GestureDetector(
@@ -148,19 +148,19 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                 color: isDark
                                     ? const Color(0xFF0F172A)
                                     : Colors.white,
-                                borderRadius: BorderRadius.circular(28),
+                                borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
                                   color: isDark
-                                      ? Colors.white.withValues(alpha: 0.06)
-                                      : Colors.blueGrey[100]!,
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0),
                                 ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(
-                                      alpha: isDark ? 0.35 : 0.06,
+                                      alpha: isDark ? 0.3 : 0.04,
                                     ),
-                                    blurRadius: 28,
-                                    offset: const Offset(0, 12),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
                                   ),
                                 ],
                               ),
@@ -170,7 +170,7 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                   if (update.resolvedImageUrl != null)
                                     ClipRRect(
                                       borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(28),
+                                        top: Radius.circular(22),
                                       ),
                                       child: AspectRatio(
                                         aspectRatio: 16 / 9,
@@ -179,11 +179,16 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, __, ___) =>
                                               Container(
-                                            color: Colors.blueGrey[50],
-                                            child: const Center(
+                                            color: isDark
+                                                ? const Color(0xFF1E293B)
+                                                : const Color(0xFFF1F5F9),
+                                            child: Center(
                                               child: Icon(
-                                                Icons.image_not_supported_outlined,
-                                                color: Colors.grey,
+                                                Icons.article_outlined,
+                                                color: isDark
+                                                    ? Colors.white30
+                                                    : Colors.grey[400],
+                                                size: 40,
                                               ),
                                             ),
                                           ),
@@ -191,71 +196,89 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                       ),
                                     ),
                                   Padding(
-                                    padding: const EdgeInsets.all(22),
+                                    padding: const EdgeInsets.all(18),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 6,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: Colors.orange
-                                                    .withValues(alpha: 0.12),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: const Text(
-                                                'APP ONLY',
-                                                style: TextStyle(
-                                                  color: Colors.orange,
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w900,
-                                                  letterSpacing: 1,
-                                                ),
+                                            Expanded(
+                                              child: Wrap(
+                                                spacing: 8,
+                                                runSpacing: 4,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.orange
+                                                          .withValues(
+                                                              alpha: 0.14),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              999),
+                                                    ),
+                                                    child: const Text(
+                                                      'APP ONLY',
+                                                      style: TextStyle(
+                                                        color:
+                                                            Color(0xFFFF7A00),
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                        letterSpacing: 1,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
-                                            const Spacer(),
+                                            const SizedBox(width: 8),
                                             Text(
                                               DateFormat('MMM d, yyyy')
                                                   .format(update.createdAt),
                                               style: GoogleFonts.inter(
-                                                fontSize: 10,
-                                                color: Colors.grey[500],
-                                                fontWeight: FontWeight.bold,
+                                                fontSize: 11,
+                                                color: isDark
+                                                    ? Colors.grey[400]
+                                                    : Colors.grey[500],
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 14),
+                                        const SizedBox(height: 12),
                                         Text(
                                           update.title,
                                           style: GoogleFonts.inter(
-                                            fontSize: 22,
+                                            fontSize: 19,
                                             fontWeight: FontWeight.w900,
-                                            height: 1.15,
+                                            height: 1.2,
                                             color: isDark
                                                 ? Colors.white
                                                 : const Color(0xFF0F172A),
                                           ),
                                         ),
-                                        const SizedBox(height: 12),
+                                        const SizedBox(height: 10),
                                         Text(
-                                          update.content.replaceAll(
-                                            RegExp(r'<[^>]*>|&[^;]+;'),
-                                            ' ',
-                                          ),
+                                          update.content
+                                              .replaceAll(
+                                                RegExp(r'<[^>]*>|&[^;]+;'),
+                                                ' ',
+                                              )
+                                              .trim(),
                                           maxLines: 4,
                                           overflow: TextOverflow.ellipsis,
                                           style: GoogleFonts.inter(
-                                            fontSize: 13,
+                                            fontSize: 13.5,
                                             height: 1.5,
-                                            color: Colors.grey[600],
+                                            color: isDark
+                                                ? Colors.grey[300]
+                                                : Colors.grey[600],
                                           ),
                                         ),
                                       ],

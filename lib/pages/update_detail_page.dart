@@ -258,8 +258,11 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                           icon: const Icon(Icons.share_outlined),
                           color: isDark ? Colors.white70 : Colors.black87,
                           onPressed: () {
+                            final slugOrId = (update.slug?.isNotEmpty == true)
+                                ? update.slug!
+                                : update.id.toString();
                             Share.share(
-                              'Read this latest Dholera SIR intelligence: ${update.title}\n\nhttps://dholeraplatform.com/blogs/${update.id}${update.isExclusive ? "?audience=app" : ""}',
+                              'Read this latest Dholera SIR intelligence: ${update.title}\n\nhttps://www.dholeraplatform.com/blogs/$slugOrId${update.isExclusive ? "?audience=app" : ""}',
                             );
                           },
                         ),
@@ -315,6 +318,28 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                         "a": Style(
                           color: const Color(0xFFFF7A00),
                           textDecoration: TextDecoration.underline,
+                        ),
+                        "table": Style(
+                          width: Width(100, Unit.percent),
+                          margin: Margins.symmetric(vertical: 12),
+                        ),
+                        "th": Style(
+                          padding: HtmlPaddings.all(8),
+                          backgroundColor: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9),
+                          fontWeight: FontWeight.bold,
+                        ),
+                        "td": Style(
+                          padding: HtmlPaddings.all(8),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        "img": Style(
+                          width: Width(100, Unit.percent),
                         ),
                       },
                     ),

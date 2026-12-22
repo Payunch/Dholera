@@ -6,9 +6,9 @@ class ThemeState extends Equatable {
 
   const ThemeState({this.boardTheme = AppBoardTheme.blueBoard});
 
-  BoardThemeData get colors => boardTheme == AppBoardTheme.blueBoard 
-      ? BoardThemeData.blueBoard() 
-      : BoardThemeData.beigeBoard();
+  BoardThemeData get colors => boardTheme == AppBoardTheme.blueBoard
+      ? BoardThemeData.blueBoard()
+      : BoardThemeData.standard();
 
   @override
   List<Object?> get props => [boardTheme];

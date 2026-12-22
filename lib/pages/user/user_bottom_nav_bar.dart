@@ -18,30 +18,42 @@ class UserBottomNavBar extends StatefulWidget {
 class _UserBottomNavBarState extends State<UserBottomNavBar> {
   late int _currentIndex;
 
-  final List<Widget> _pages = const [
-    InvestorLandingPage(),
-    UpdatesPage(),
-    MapsVaultHubPage(),
-    InvestorProfilePage(),
-  ];
-
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, _pages.length - 1);
+    _currentIndex = widget.initialIndex.clamp(0, 3);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = screenWidth < 360;
 
     return BlocBuilder<LocalizationBloc, LocalizationState>(
       builder: (context, state) {
         return Scaffold(
           body: IndexedStack(
             index: _currentIndex,
-            children: _pages,
+            children: [
+              TickerMode(
+                enabled: _currentIndex == 0,
+                child: InvestorLandingPage(isActive: _currentIndex == 0),
+              ),
+              TickerMode(
+                enabled: _currentIndex == 1,
+                child: const UpdatesPage(),
+              ),
+              TickerMode(
+                enabled: _currentIndex == 2,
+                child: const MapsVaultHubPage(),
+              ),
+              TickerMode(
+                enabled: _currentIndex == 3,
+                child: const InvestorProfilePage(),
+              ),
+            ],
           ),
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
@@ -63,6 +75,7 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
               ],
             ),
             child: SafeArea(
+              top: false,
               child: NavigationBarTheme(
                 data: NavigationBarThemeData(
                   indicatorColor:
@@ -81,50 +94,56 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
                   }),
                   labelTextStyle: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return const TextStyle(
-                        fontSize: 11.5,
+                      return TextStyle(
+                        fontSize: compact ? 10 : 11.5,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFFFF7A00),
-                        letterSpacing: 0.2,
+                        color: const Color(0xFFFF7A00),
+                        letterSpacing: compact ? 0 : 0.2,
+                        overflow: TextOverflow.ellipsis,
                       );
                     }
                     return TextStyle(
-                      fontSize: 11,
+                      fontSize: compact ? 9.5 : 11,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      overflow: TextOverflow.ellipsis,
                     );
                   }),
                 ),
-                child: NavigationBar(
-                  height: 64,
-                  elevation: 0,
-                  backgroundColor: Colors.transparent,
-                  selectedIndex: _currentIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _currentIndex = index);
-                  },
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.explore_outlined),
-                      selectedIcon: Icon(Icons.explore_rounded),
-                      label: 'Discover',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.feed_outlined),
-                      selectedIcon: Icon(Icons.feed_rounded),
-                      label: 'Intelligence',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.map_outlined),
-                      selectedIcon: Icon(Icons.map_rounded),
-                      label: 'Maps & Vault',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.support_agent_outlined),
-                      selectedIcon: Icon(Icons.support_agent_rounded),
-                      label: 'Investor Desk',
-                    ),
-                  ],
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.2,
+                  child: NavigationBar(
+                    height: 64,
+                    elevation: 0,
+                    backgroundColor: Colors.transparent,
+                    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                    selectedIndex: _currentIndex,
+                    onDestinationSelected: (index) {
+                      setState(() => _currentIndex = index);
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.explore_outlined),
+                        selectedIcon: Icon(Icons.explore_rounded),
+                        label: 'Discover',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.feed_outlined),
+                        selectedIcon: Icon(Icons.feed_rounded),
+                        label: 'Intelligence',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.map_outlined),
+                        selectedIcon: Icon(Icons.map_rounded),
+                        label: 'Maps & Vault',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.support_agent_outlined),
+                        selectedIcon: Icon(Icons.support_agent_rounded),
+                        label: 'Investor Desk',
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

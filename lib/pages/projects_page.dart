@@ -19,6 +19,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   List<Project> _projects = [];
   List<Project> _filteredProjects = [];
   bool _isLoading = true;
+  String? _error;
   String _selectedCategory = 'All';
   final List<String> _categories = ['All', 'Residential', 'Commercial', 'Industrial'];
 
@@ -30,24 +31,41 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> _fetchProjects() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final response = await _apiService.getProjects();
-      if (mounted && response['success'] == true) {
+      if (!mounted) return;
+      if (response['success'] == true) {
         final list = (response['projects'] as List)
             .map((json) => Project.fromJson(json))
             .toList();
         setState(() {
           _projects = list;
-          _filteredProjects = list;
+          _filteredProjects = _selectedCategory == 'All'
+              ? list
+              : list
+                  .where((p) =>
+                      p.category.toLowerCase() ==
+                      _selectedCategory.toLowerCase())
+                  .toList();
           _isLoading = false;
         });
         return;
       }
-    } catch (_) {}
-
-    if (mounted) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _error = response['error']?.toString() ?? 'Unable to load projects.';
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to connect to projects service.';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -90,14 +108,46 @@ class _ProjectsPageState extends State<ProjectsPage> {
               Expanded(
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF7A00)))
-                    : _filteredProjects.isEmpty
+                    : _error != null
                         ? Center(
-                            child: Text(
-                              'No projects found for $_selectedCategory',
-                              style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.cloud_off_rounded,
+                                      size: 48, color: Color(0xFFFF7A00)),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _error!,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black54,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: _fetchProjects,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFFF7A00),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    child: const Text('RETRY'),
+                                  ),
+                                ],
+                              ),
                             ),
                           )
-                        : RefreshIndicator(
+                        : _filteredProjects.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'No projects found for $_selectedCategory',
+                                  style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+                                ),
+                              )
+                            : RefreshIndicator(
                             color: const Color(0xFFFF7A00),
                             onRefresh: _fetchProjects,
                             child: ListView.builder(
@@ -116,15 +166,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Widget _buildCategoryFilter(bool isDark) {
-    return Container(
-      height: 48,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: _categories.length,
-        itemBuilder: (context, index) {
-          final cat = _categories[index];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Row(
+        children: _categories.map((cat) {
           final isSelected = _selectedCategory == cat;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -132,7 +178,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
               label: Text(
                 cat,
                 style: TextStyle(
-                  color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : Colors.black87),
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 ),
@@ -151,7 +199,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
               onSelected: (_) => _filterProjects(cat),
             ),
           );
-        },
+        }).toList(),
       ),
     );
   }

@@ -21,6 +21,7 @@ class _VaultPageState extends State<VaultPage> {
   final ApiService _apiService = ApiService();
   List<PdfDocument> _pdfs = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -30,7 +31,10 @@ class _VaultPageState extends State<VaultPage> {
   }
 
   Future<void> _fetchVault() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final response = await _apiService.getMyVaultPdfs();
       if (response['success'] == true &&
@@ -50,7 +54,8 @@ class _VaultPageState extends State<VaultPage> {
 
     try {
       final catalog = await _apiService.getPdfs();
-      if (mounted && catalog['success'] == true && catalog['pdfs'] is List) {
+      if (!mounted) return;
+      if (catalog['success'] == true && catalog['pdfs'] is List) {
         setState(() {
           _pdfs = (catalog['pdfs'] as List)
               .map((json) => PdfDocument.fromJson(json))
@@ -59,10 +64,17 @@ class _VaultPageState extends State<VaultPage> {
         });
         return;
       }
-    } catch (_) {}
-
-    if (mounted) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _error = catalog['error']?.toString() ?? 'Unable to load documents.';
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to connect to document vault.';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -90,9 +102,11 @@ class _VaultPageState extends State<VaultPage> {
           ),
           body: _isLoading
               ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF7A00)))
-              : _pdfs.isEmpty
-                  ? _buildEmptyVault(state, isDark)
-                  : RefreshIndicator(
+              : _error != null
+                  ? _buildErrorVault(isDark)
+                  : _pdfs.isEmpty
+                      ? _buildEmptyVault(state, isDark)
+                      : RefreshIndicator(
                       color: const Color(0xFFFF7A00),
                       onRefresh: _fetchVault,
                       child: ListView.builder(
@@ -103,6 +117,44 @@ class _VaultPageState extends State<VaultPage> {
                     ),
         );
       },
+    );
+  }
+
+  Widget _buildErrorVault(bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 56, color: Color(0xFFFF7A00)),
+            const SizedBox(height: 16),
+            Text(
+              'Vault Unavailable',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error ?? 'Please check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600]),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _fetchVault,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF7A00),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('RETRY'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -127,10 +179,18 @@ class _VaultPageState extends State<VaultPage> {
             ),
             const SizedBox(height: 28),
             ElevatedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TpMapsPage()),
-              ),
+              onPressed: () {
+                final tabController =
+                    widget.hideAppBar ? DefaultTabController.maybeOf(context) : null;
+                if (tabController != null) {
+                  tabController.animateTo(0);
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TpMapsPage()),
+                  );
+                }
+              },
               icon: const Icon(Icons.map_outlined, size: 18),
               label: const Text('EXPLORE TOWN PLANNING MAPS'),
               style: ElevatedButton.styleFrom(

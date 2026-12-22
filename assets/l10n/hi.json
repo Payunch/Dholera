@@ -226,5 +226,9 @@
   "logout_confirm_title": "साइन आउट की पुष्टि",
   "logout_confirm_body": "क्या आप वाकई अपना सुरक्षित सत्र समाप्त करना चाहते हैं?",
   "nav_blogs": "ब्लॉग",
-  "nav_investment_guide": "निवेश गाइड"
+  "nav_investment_guide": "निवेश गाइड",
+  "nav_discover": "खोजें",
+  "nav_intelligence": "इंटेलिजेंस",
+  "nav_maps_vault": "मैप्स और वॉल्ट",
+  "nav_investor_desk": "निवेशक डेस्क"
 }

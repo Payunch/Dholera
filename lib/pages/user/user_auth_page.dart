@@ -40,6 +40,8 @@ class _UserAuthPageState extends State<UserAuthPage> {
   bool _forgotPassword = false;
   bool _resetCodeSent = false;
   bool _loading = false;
+  bool _obscurePin = true;
+  bool _obscureConfirmPin = true;
   String? _error;
   String? _message;
 
@@ -335,10 +337,10 @@ class _UserAuthPageState extends State<UserAuthPage> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final cardWidth = _clampDouble(screenWidth - 32, 320, 460);
-    final cardPadding = _clampDouble(screenWidth * 0.07, 20, 28);
-    final logoHeight = _clampDouble(screenWidth * 0.20, 72, 108);
-    final titleSize = _clampDouble(screenWidth * 0.054, 22, 30);
+    final cardWidth = _clampDouble(screenWidth - 32, 240, 460);
+    final cardPadding = _clampDouble(screenWidth * 0.06, 18, 28);
+    final logoHeight = _clampDouble(screenWidth * 0.20, 68, 104);
+    final titleSize = _clampDouble(screenWidth * 0.054, 20, 28);
     final subtitleSize = _clampDouble(screenWidth * 0.032, 12, 15);
     final title = _forgotPassword
         ? (_resetCodeSent ? 'RESET PIN' : 'FORGOT PIN')
@@ -353,12 +355,13 @@ class _UserAuthPageState extends State<UserAuthPage> {
             end: Alignment.bottomRight,
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: cardWidth),
-              child: Card(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: cardWidth),
+                child: Card(
                 color: Colors.white.withValues(alpha: .08),
                 elevation: 24,
                 shadowColor: Colors.black.withValues(alpha: .25),
@@ -555,13 +558,25 @@ class _UserAuthPageState extends State<UserAuthPage> {
                             _password,
                             'PIN (4 DIGITS)',
                             Icons.lock_outline,
-                            secret: true,
+                            secret: _obscurePin,
                             focusNode: _passwordFocus,
                             keyboard: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(4),
                             ],
+                            suffixIcon: IconButton(
+                              tooltip:
+                                  _obscurePin ? 'Show PIN' : 'Hide PIN',
+                              onPressed: () =>
+                                  setState(() => _obscurePin = !_obscurePin),
+                              icon: Icon(
+                                _obscurePin
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                color: Colors.white70,
+                              ),
+                            ),
                             validator: (value) {
                               final text = value ?? '';
                               if (_forgotPassword && !_resetCodeSent) {
@@ -579,13 +594,28 @@ class _UserAuthPageState extends State<UserAuthPage> {
                               _confirmPassword,
                               'CONFIRM PIN',
                               Icons.lock_outline,
-                              secret: true,
+                              secret: _obscureConfirmPin,
                               focusNode: _confirmPasswordFocus,
                               keyboard: TextInputType.number,
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
                                 LengthLimitingTextInputFormatter(4),
                               ],
+                              suffixIcon: IconButton(
+                                tooltip: _obscureConfirmPin
+                                    ? 'Show PIN'
+                                    : 'Hide PIN',
+                                onPressed: () => setState(
+                                  () =>
+                                      _obscureConfirmPin = !_obscureConfirmPin,
+                                ),
+                                icon: Icon(
+                                  _obscureConfirmPin
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: Colors.white70,
+                                ),
+                              ),
                               validator: (value) {
                                 final text = value ?? '';
                                 if (_password.text.isEmpty) {
@@ -622,8 +652,7 @@ class _UserAuthPageState extends State<UserAuthPage> {
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed:
-                                _loading || !_canContinueSignup ? null : _submit,
+                            onPressed: _loading ? null : _submit,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFFF7A00),
                               foregroundColor: Colors.white,
@@ -680,6 +709,7 @@ class _UserAuthPageState extends State<UserAuthPage> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );
@@ -756,6 +786,8 @@ class _UserAuthPageState extends State<UserAuthPage> {
   Future<Map<String, dynamic>?> _collectSignupPassword() async {
     final passwordController = TextEditingController();
     final confirmController = TextEditingController();
+    var obscurePin = true;
+    var obscureConfirm = true;
     var acceptedPrivacy = false;
     var acceptedTerms = false;
     var dataConsent = true;
@@ -831,27 +863,37 @@ class _UserAuthPageState extends State<UserAuthPage> {
                       const SizedBox(height: 18),
                       TextField(
                         controller: passwordController,
-                        obscureText: true,
+                        obscureText: obscurePin,
                         keyboardType: TextInputType.number,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(4),
                         ],
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'PIN (4 DIGITS)',
-                          labelStyle: TextStyle(color: Colors.white70),
-                          prefixIcon: Icon(
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          prefixIcon: const Icon(
                             Icons.lock_outline,
                             color: Color(0xFFFF7A00),
                           ),
-                          enabledBorder: OutlineInputBorder(
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                setModalState(() => obscurePin = !obscurePin),
+                            icon: Icon(
+                              obscurePin
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          enabledBorder: const OutlineInputBorder(
                             borderSide: BorderSide(
                               color: Colors.white24,
                               width: 1.2,
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
+                          focusedBorder: const OutlineInputBorder(
                             borderSide: BorderSide(
                               color: Color(0xFFFF7A00),
                               width: 2.6,
@@ -862,27 +904,38 @@ class _UserAuthPageState extends State<UserAuthPage> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: confirmController,
-                        obscureText: true,
+                        obscureText: obscureConfirm,
                         keyboardType: TextInputType.number,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(4),
                         ],
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'CONFIRM PIN',
-                          labelStyle: TextStyle(color: Colors.white70),
-                          prefixIcon: Icon(
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          prefixIcon: const Icon(
                             Icons.lock_outline,
                             color: Color(0xFFFF7A00),
                           ),
-                          enabledBorder: OutlineInputBorder(
+                          suffixIcon: IconButton(
+                            onPressed: () => setModalState(
+                              () => obscureConfirm = !obscureConfirm,
+                            ),
+                            icon: Icon(
+                              obscureConfirm
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          enabledBorder: const OutlineInputBorder(
                             borderSide: BorderSide(
                               color: Colors.white24,
                               width: 1.2,
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
+                          focusedBorder: const OutlineInputBorder(
                             borderSide: BorderSide(
                               color: Color(0xFFFF7A00),
                               width: 2.6,
@@ -1108,13 +1161,6 @@ class _UserAuthPageState extends State<UserAuthPage> {
   }
 
   bool _isValidMobile(String value) => RegExp(r'^[0-9]{10}$').hasMatch(value);
-
-  bool get _canContinueSignup {
-    if (!_signUp) return true;
-    return _name.text.trim().isNotEmpty &&
-        _isValidMobile(_phone.text.trim()) &&
-        _isValidEmail(_email.text.trim());
-  }
 
   String? _extractEmail(Map<String, dynamic> result) {
     final user = result['user'];

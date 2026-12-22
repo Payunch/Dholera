@@ -21,9 +21,21 @@ class UpdatesPage extends StatefulWidget {
 
 class _UpdatesPageState extends State<UpdatesPage> {
   final ApiService _apiService = ApiService();
+  final TextEditingController _searchController = TextEditingController();
   List<AppUpdate> _updates = [];
   bool _isLoading = true;
+  bool _showSearch = false;
+  String _selectedCategory = 'All';
+  String _searchQuery = '';
   String? _error;
+
+  static const List<String> _categories = [
+    'All',
+    'Infrastructure',
+    'Industrial',
+    'Investment',
+    'News',
+  ];
 
   bool get _canEditUpdates =>
       AppTargetConfig.isAdmin &&
@@ -34,6 +46,12 @@ class _UpdatesPageState extends State<UpdatesPage> {
   void initState() {
     super.initState();
     _fetchUpdates();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchUpdates() async {
@@ -61,7 +79,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
         });
       } else {
         setState(() {
-          _error = response['error'] ?? 'Failed to load updates';
+          _error = response['error']?.toString() ?? 'Failed to load updates';
           _isLoading = false;
         });
       }
@@ -72,6 +90,19 @@ class _UpdatesPageState extends State<UpdatesPage> {
         _isLoading = false;
       });
     }
+  }
+
+  List<AppUpdate> get _filteredUpdates {
+    return _updates.where((u) {
+      final matchesCategory = _selectedCategory == 'All' ||
+          u.category.toLowerCase() == _selectedCategory.toLowerCase();
+      if (!matchesCategory) return false;
+      if (_searchQuery.trim().isEmpty) return true;
+      final q = _searchQuery.trim().toLowerCase();
+      return u.title.toLowerCase().contains(q) ||
+          u.category.toLowerCase().contains(q) ||
+          u.content.toLowerCase().contains(q);
+    }).toList();
   }
 
   Future<void> _navigateToEditor([AppUpdate? update]) async {
@@ -87,6 +118,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
   Widget build(BuildContext context) {
     final isAdmin = _canEditUpdates;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final filtered = _filteredUpdates;
 
     return Scaffold(
       backgroundColor:
@@ -101,10 +133,23 @@ class _UpdatesPageState extends State<UpdatesPage> {
           ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         elevation: 0,
         foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
         actions: [
+          IconButton(
+            tooltip: _showSearch ? 'Close Search' : 'Search Updates',
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+            icon: Icon(_showSearch ? Icons.close_rounded : Icons.search_rounded),
+          ),
           if (!isAdmin)
             IconButton(
               tooltip: 'App-Exclusive News',
@@ -117,34 +162,133 @@ class _UpdatesPageState extends State<UpdatesPage> {
               icon: const Icon(Icons.bolt_rounded, color: Color(0xFFFF7A00)),
             ),
           IconButton(
+            tooltip: 'Refresh',
             onPressed: _fetchUpdates,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Colors.orange))
-          : _error != null
-              ? _buildErrorView()
-              : _updates.isEmpty
-                  ? _buildEmptyView()
-                  : RefreshIndicator(
-                      color: Colors.orange,
-                      onRefresh: _fetchUpdates,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(24),
-                        itemCount: _updates.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 24),
-                        itemBuilder: (context, index) {
-                          return _buildUpdateCard(
-                            _updates[index],
-                            isAdmin,
-                            isDark,
-                          );
-                        },
+      body: Column(
+        children: [
+          if (_showSearch)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Search Dholera intelligence...',
+                  hintStyle: TextStyle(
+                    color: isDark ? Colors.grey[400] : Colors.grey[500],
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: Color(0xFFFF7A00),
+                  ),
+                  filled: true,
+                  fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ),
+          if (!_isLoading && _error == null && _updates.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              child: Row(
+                children: [
+                  for (int index = 0; index < _categories.length; index++) ...[
+                    if (index > 0) const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(_categories[index]),
+                      selected: _selectedCategory == _categories[index],
+                      onSelected: (_) =>
+                          setState(() => _selectedCategory = _categories[index]),
+                      selectedColor: const Color(0xFFFF7A00),
+                      backgroundColor:
+                          isDark ? const Color(0xFF0F172A) : Colors.white,
+                      labelStyle: TextStyle(
+                        color: _selectedCategory == _categories[index]
+                            ? Colors.white
+                            : (isDark
+                                ? Colors.grey[300]
+                                : const Color(0xFF0F172A)),
+                        fontWeight: _selectedCategory == _categories[index]
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                      side: BorderSide(
+                        color: _selectedCategory == _categories[index]
+                            ? const Color(0xFFFF7A00)
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
+                  ],
+                ],
+              ),
+            ),
+          Expanded(
+            child: _isLoading
+                ? const Center(
+                    child:
+                        CircularProgressIndicator(color: Color(0xFFFF7A00)),
+                  )
+                : _error != null
+                    ? _buildErrorView(isDark)
+                    : filtered.isEmpty
+                        ? _buildEmptyView(isDark)
+                        : RefreshIndicator(
+                            color: const Color(0xFFFF7A00),
+                            onRefresh: _fetchUpdates,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 16),
+                              itemBuilder: (context, index) {
+                                return _buildUpdateCard(
+                                  filtered[index],
+                                  isAdmin,
+                                  isDark,
+                                );
+                              },
+                            ),
+                          ),
+          ),
+        ],
+      ),
       floatingActionButton: isAdmin
           ? FloatingActionButton(
               onPressed: _navigateToEditor,
@@ -157,7 +301,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
   }
 
   Widget _buildUpdateCard(AppUpdate update, bool isAdmin, bool isDark) {
-    return GestureDetector(
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
       onTap: isAdmin
           ? () => _navigateToEditor(update)
           : () => Navigator.push(
@@ -170,17 +315,17 @@ class _UpdatesPageState extends State<UpdatesPage> {
       child: Container(
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.blueGrey[100]!,
+                ? const Color(0xFF1E293B)
+                : const Color(0xFFE2E8F0),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.05),
-              blurRadius: 30,
-              offset: const Offset(0, 15),
+              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -190,113 +335,132 @@ class _UpdatesPageState extends State<UpdatesPage> {
             if (update.resolvedImageUrl != null)
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(32),
+                  top: Radius.circular(22),
                 ),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: Image.network(
                     update.resolvedImageUrl!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        Container(color: Colors.blueGrey[100]),
+                    errorBuilder: (_, __, ___) => Container(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
+                      child: Center(
+                        child: Icon(
+                          Icons.article_outlined,
+                          size: 40,
+                          color: isDark ? Colors.white30 : Colors.grey[400],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        update.category.toUpperCase(),
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.orange[700],
-                          letterSpacing: 1.2,
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              update.category.toUpperCase(),
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFFFF7A00),
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                            if (update.isExclusive)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  'APP ONLY',
+                                  style: TextStyle(
+                                    color: Color(0xFFFF7A00),
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            if (isAdmin && !update.published)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  'DRAFT',
+                                  style: TextStyle(
+                                    color: Colors.blue,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (update.isExclusive)
-                        Container(
-                          margin: const EdgeInsets.only(left: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'APP ONLY',
-                            style: TextStyle(
-                              color: Colors.orange,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                      if (isAdmin && !update.published)
-                        Container(
-                          margin: const EdgeInsets.only(left: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'DRAFT',
-                            style: TextStyle(
-                              color: Colors.blue,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Text(
                         DateFormat('MMM d, yyyy').format(update.createdAt),
                         style: GoogleFonts.inter(
-                          fontSize: 10,
-                          color: Colors.grey[500],
-                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                          color: isDark ? Colors.grey[400] : Colors.grey[500],
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
                     update.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      height: 1.2,
+                      height: 1.25,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
-                    update.content.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
+                    update.content
+                        .replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ')
+                        .trim(),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       height: 1.5,
-                      color: Colors.grey[600],
+                      color: isDark ? Colors.grey[300] : Colors.grey[600],
                     ),
                   ),
                   if (isAdmin) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -322,31 +486,38 @@ class _UpdatesPageState extends State<UpdatesPage> {
     );
   }
 
-  Widget _buildErrorView() {
+  Widget _buildErrorView(bool isDark) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 48, color: Colors.orange),
+            const Icon(Icons.cloud_off_rounded,
+                size: 48, color: Color(0xFFFF7A00)),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Content Temporarily Unavailable',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'We are currently performing maintenance or experiencing high traffic. Please check back later.',
-              style: TextStyle(color: Colors.grey),
+            Text(
+              'We are currently refreshing our intelligence feed. Please try again.',
+              style: TextStyle(
+                color: isDark ? Colors.grey[400] : Colors.grey[600],
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: _fetchUpdates,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
+                backgroundColor: const Color(0xFFFF7A00),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -360,26 +531,51 @@ class _UpdatesPageState extends State<UpdatesPage> {
     );
   }
 
-  Widget _buildEmptyView() {
+  Widget _buildEmptyView(bool isDark) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.feed_outlined, size: 64, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          Text(
-            'NO INTELLIGENCE FOUND',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w900,
-              color: Colors.grey[400],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.feed_outlined,
+              size: 64,
+              color: isDark ? Colors.white24 : Colors.grey[300],
             ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _fetchUpdates,
-            child: const Text('REFRESH'),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              'NO INTELLIGENCE FOUND',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w900,
+                color: isDark ? Colors.grey[400] : Colors.grey[500],
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () {
+                if (_selectedCategory != 'All' || _searchQuery.isNotEmpty) {
+                  setState(() {
+                    _selectedCategory = 'All';
+                    _searchQuery = '';
+                    _searchController.clear();
+                  });
+                } else {
+                  _fetchUpdates();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF7A00),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(
+                (_selectedCategory != 'All' || _searchQuery.isNotEmpty)
+                    ? 'CLEAR FILTERS'
+                    : 'REFRESH',
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

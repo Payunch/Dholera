@@ -226,5 +226,9 @@
   "logout_confirm_title": "સાઇન આઉટની પુષ્ટિ",
   "logout_confirm_body": "શું તમે ખરેખર તમારું સુરક્ષિત સત્ર સમાપ્ત કરવા માંગો છો?",
   "nav_blogs": "બ્લોગ્સ",
-  "nav_investment_guide": "રોકાણ માર્ગદર્શિકા"
+  "nav_investment_guide": "રોકાણ માર્ગદર્શિકા",
+  "nav_discover": "અન્વેષણ",
+  "nav_intelligence": "ઇન્ટેલિજન્સ",
+  "nav_maps_vault": "મેપ્સ અને વૉલ્ટ",
+  "nav_investor_desk": "રોકાણકાર ડેસ્ક"
 }

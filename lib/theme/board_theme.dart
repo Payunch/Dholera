@@ -35,61 +35,98 @@ class BoardThemeData {
 
   static BoardThemeData blueBoard() {
     return const BoardThemeData(
-      background: Color(0xFF0B132B),
+      background: Color(0xFF020617),
       primary: Color(0xFFFF7A00),
       secondary: Color(0xFF1C2541),
-      card: Color(0xFF1C2541),
+      card: Color(0xFF0F172A),
       textPrimary: Colors.white,
-      textSecondary: Color(0xFF5BC0BE),
-      border: Color(0xFF3A506B),
-      divider: Color(0xFF3A506B),
-      dialog: Color(0xFF1C2541),
-      bottomNav: Color(0xFF0B132B),
+      textSecondary: Color(0xFF94A3B8),
+      border: Color(0xFF1E293B),
+      divider: Color(0xFF1E293B),
+      dialog: Color(0xFF0F172A),
+      bottomNav: Color(0xFF0F172A),
       refreshIndicator: Color(0xFFFF7A00),
-      shimmerBase: Color(0xFF1C2541),
-      shimmerHighlight: Color(0xFF3A506B),
+      shimmerBase: Color(0xFF0F172A),
+      shimmerHighlight: Color(0xFF1E293B),
     );
   }
 
   static BoardThemeData beigeBoard() {
     return const BoardThemeData(
-      background: Color(0xFFF5F5DC),
-      primary: Color(0xFF8B4513),
-      secondary: Color(0xFFD2B48C),
+      background: Color(0xFFF8FAFC),
+      primary: Color(0xFFFF7A00),
+      secondary: Color(0xFF0F172A),
       card: Colors.white,
-      textPrimary: Color(0xFF2F4F4F),
-      textSecondary: Color(0xFF556B2F),
-      border: Color(0xFFDEB887),
-      divider: Color(0xFFDEB887),
+      textPrimary: Color(0xFF0F172A),
+      textSecondary: Color(0xFF475569),
+      border: Color(0xFFE2E8F0),
+      divider: Color(0xFFE2E8F0),
       dialog: Colors.white,
-      bottomNav: Color(0xFFF5F5DC),
-      refreshIndicator: Color(0xFF8B4513),
-      shimmerBase: Color(0xFFE5E5CA),
-      shimmerHighlight: Color(0xFFF5F5DC),
+      bottomNav: Colors.white,
+      refreshIndicator: Color(0xFFFF7A00),
+      shimmerBase: Color(0xFFE2E8F0),
+      shimmerHighlight: Color(0xFFF8FAFC),
     );
   }
 
-  static BoardThemeData standard() => blueBoard();
+  static BoardThemeData standard() => beigeBoard();
 
   ThemeData toThemeData() {
+    final isLight = background.computeLuminance() > 0.5;
+    final brightness = isLight ? Brightness.light : Brightness.dark;
     return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
       primaryColor: primary,
       scaffoldBackgroundColor: background,
       cardColor: card,
       dividerColor: divider,
-      dialogTheme: DialogThemeData(backgroundColor: dialog),
+      dialogTheme: DialogThemeData(
+        backgroundColor: dialog,
+        surfaceTintColor: Colors.transparent,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: textPrimary,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+      ),
+      cardTheme: CardThemeData(
+        color: card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: border),
+        ),
+      ),
       textTheme: TextTheme(
+        headlineSmall: TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+        ),
+        titleLarge: TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+        ),
+        titleMedium: TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
         bodyLarge: TextStyle(color: textPrimary),
         bodyMedium: TextStyle(color: textPrimary),
         bodySmall: TextStyle(color: textSecondary),
       ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
-        brightness: background.computeLuminance() > 0.5 ? Brightness.light : Brightness.dark,
+        brightness: brightness,
       ).copyWith(
         primary: primary,
+        onPrimary: Colors.white,
         secondary: secondary,
         surface: card,
+        onSurface: textPrimary,
+        outline: border,
       ),
     );
   }

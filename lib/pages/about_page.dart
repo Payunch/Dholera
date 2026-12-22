@@ -36,7 +36,8 @@ class _AboutPageState extends State<AboutPage> {
               SliverAppBar(
                 expandedHeight: 240,
                 pinned: true,
-                backgroundColor: isDark ? const Color(0xFF0B132B) : Colors.white,
+                backgroundColor: const Color(0xFF0B132B),
+                foregroundColor: Colors.white,
                 leading: IconButton(
                   icon: Container(
                     padding: const EdgeInsets.all(8),
@@ -149,14 +150,14 @@ class _AboutPageState extends State<AboutPage> {
 
   Widget _buildTag(String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: const Color(0xFFFF7A00),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1),
+        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1),
       ),
     );
   }
@@ -169,20 +170,30 @@ class _AboutPageState extends State<AboutPage> {
       {'title': 'Track Record', 'desc': '5+ years monitoring DSIR infrastructure growth.', 'icon': Icons.history},
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 12) / 2;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: items.map((item) {
-            return SizedBox(
-              width: cardWidth,
-              child: _buildInfoCard(item, isDark),
-            );
-          }).toList(),
-        );
-      },
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _buildInfoCard(items[0], isDark)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildInfoCard(items[1], isDark)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _buildInfoCard(items[2], isDark)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildInfoCard(items[3], isDark)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -281,7 +292,7 @@ class _AboutPageState extends State<AboutPage> {
             item['desc'] as String,
             style: TextStyle(
               color: isDark ? Colors.grey[400] : Colors.grey[600],
-              fontSize: 11,
+              fontSize: 12,
               height: 1.4,
             ),
           ),

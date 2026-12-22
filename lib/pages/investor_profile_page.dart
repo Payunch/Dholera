@@ -121,9 +121,9 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _buildLangTile('English', 'English', 'en', currentCode, loc),
-                _buildLangTile('ગુજરાતી', 'Gujarati', 'gu', currentCode, loc),
-                _buildLangTile('हिन्दी', 'Hindi', 'hi', currentCode, loc),
+                _buildLangTile('English', 'English', 'en', currentCode, loc, ctx),
+                _buildLangTile('ગુજરાતી', 'Gujarati', 'gu', currentCode, loc, ctx),
+                _buildLangTile('हिन्दी', 'Hindi', 'hi', currentCode, loc, ctx),
               ],
             ),
           ),
@@ -138,6 +138,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
     String code,
     String currentCode,
     LocalizationBloc loc,
+    BuildContext sheetContext,
   ) {
     final isSelected = currentCode == code;
     return ListTile(
@@ -149,7 +150,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
       subtitle: Text(engName, style: const TextStyle(fontSize: 12)),
       onTap: () {
         loc.add(LocalizationChanged(Locale(code)));
-        Navigator.pop(context);
+        Navigator.pop(sheetContext);
       },
     );
   }
@@ -292,9 +293,12 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-        children: [
+      body: RefreshIndicator(
+        color: const Color(0xFFFF7A00),
+        onRefresh: _loadInvestorProfileMeta,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          children: [
           // 1. User Info Header Card
           Container(
             padding: const EdgeInsets.all(18),
@@ -740,8 +744,12 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                     color: Color(0xFFFF7A00),
                   ),
                   title: const Text(
-                    'Language / ભાષા / भाषा',
+                    'Language',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'English • ગુજરાતી • हिन्दी',
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -785,7 +793,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         color: const Color(0xFFFF7A00),
                       ),
                       title: const Text(
-                        'Dark Theme',
+                        'Dark Mode',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
@@ -915,6 +923,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
           ),
           const SizedBox(height: 20),
         ],
+      ),
       ),
     );
   }

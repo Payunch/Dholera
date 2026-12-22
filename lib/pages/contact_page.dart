@@ -93,6 +93,8 @@ class _ContactPageState extends State<ContactPage> {
               SliverAppBar(
                 expandedHeight: 220,
                 pinned: true,
+                backgroundColor: const Color(0xFF0B132B),
+                foregroundColor: Colors.white,
                 flexibleSpace: FlexibleSpaceBar(
                   title: const Text(
                     'CONTACT US',
@@ -269,7 +271,7 @@ class _ContactPageState extends State<ContactPage> {
                     Text(
                       label.toUpperCase(),
                       style: TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: isDark ? Colors.grey[400] : Colors.grey[600],
                         letterSpacing: 0.5,

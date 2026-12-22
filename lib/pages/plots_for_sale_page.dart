@@ -73,7 +73,8 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
           SliverAppBar(
             expandedHeight: 220,
             pinned: true,
-            backgroundColor: isDark ? const Color(0xFF0B132B) : Colors.white,
+            backgroundColor: const Color(0xFF0B132B),
+            foregroundColor: Colors.white,
             leading: IconButton(
               icon: Container(
                 padding: const EdgeInsets.all(8),
@@ -139,7 +140,7 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
                       'RERA APPROVED & DSIRDA COMPLIANT',
                       style: TextStyle(
                         color: Color(0xFFFF7A00),
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1,
                       ),
@@ -369,9 +370,9 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('PLOT SIZES', style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
+                            Text('PLOT SIZES', style: TextStyle(fontSize: 10.5, color: isDark ? Colors.grey[400] : Colors.grey[600], fontWeight: FontWeight.bold)),
                             const SizedBox(height: 2),
-                            Text(project.plotSizes ?? '150 - 500 Sq. Yd.', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            Text(project.plotSizes ?? '150 - 500 Sq. Yd.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                           ],
                         ),
                       ),
@@ -381,9 +382,9 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('ROAD WIDTH', style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
+                            Text('ROAD WIDTH', style: TextStyle(fontSize: 10.5, color: isDark ? Colors.grey[400] : Colors.grey[600], fontWeight: FontWeight.bold)),
                             const SizedBox(height: 2),
-                            Text(project.roadWidth ?? '18m / 24m TP Road', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            Text(project.roadWidth ?? '18m / 24m TP Road', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                           ],
                         ),
                       ),
@@ -397,35 +398,52 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
                 Row(
                   children: [
                     Expanded(
+                      flex: 2,
                       child: ElevatedButton.icon(
                         onPressed: () {
                           final text = Uri.encodeComponent('Hi, I am interested in plot rates and availability for ${project.name} in Dholera SIR.');
                           _launchURL('https://wa.me/918200448270?text=$text');
                         },
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                        label: const Text('WHATSAPP RATES'),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('WHATSAPP RATES', maxLines: 1),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF25D366),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 14,
+                          ),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    OutlinedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => ProjectDetailPage(project: project)),
+                    Expanded(
+                      flex: 1,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => ProjectDetailPage(project: project)),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? Colors.white : Colors.black87,
+                          side: BorderSide(color: isDark ? Colors.white24 : Colors.grey[300]!),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'SPECS',
+                            maxLines: 1,
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                          ),
+                        ),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white : Colors.black87,
-                        side: BorderSide(color: isDark ? Colors.white24 : Colors.grey[300]!),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('SPECS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
                     ),
                   ],
                 ),
@@ -496,12 +514,13 @@ class _PlotsForSalePageState extends State<PlotsForSalePage> {
                     children: [
                       Text(plot['location']!, style: const TextStyle(color: Color(0xFFFF7A00), fontWeight: FontWeight.bold, fontSize: 11)),
                       const SizedBox(height: 6),
-                      Text(plot['name']!, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900)),
+                      Text(plot['name']!, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Expanded(child: Text('Sizes: ${plot['sizes']}', style: const TextStyle(fontSize: 11, color: Colors.grey))),
-                          Expanded(child: Text('Road: ${plot['road']}', style: const TextStyle(fontSize: 11, color: Colors.grey))),
+                          Expanded(child: Text('Sizes: ${plot['sizes']}', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : Colors.grey[600]))),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('Road: ${plot['road']}', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : Colors.grey[600]))),
                         ],
                       ),
                       const SizedBox(height: 16),

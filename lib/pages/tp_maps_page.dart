@@ -19,6 +19,7 @@ class _TpMapsPageState extends State<TpMapsPage> {
   final ApiService _apiService = ApiService();
   List<TpMap> _tpMaps = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -28,10 +29,14 @@ class _TpMapsPageState extends State<TpMapsPage> {
   }
 
   Future<void> _fetchTpMaps() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final response = await _apiService.getTpMaps();
-      if (mounted && response['success'] == true) {
+      if (!mounted) return;
+      if (response['success'] == true) {
         setState(() {
           _tpMaps = (response['tpMaps'] as List)
               .map((json) => TpMap.fromJson(json))
@@ -40,10 +45,17 @@ class _TpMapsPageState extends State<TpMapsPage> {
         });
         return;
       }
-    } catch (_) {}
-
-    if (mounted) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _error = response['error']?.toString() ?? 'Unable to load TP maps.';
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to connect to TP maps service.';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -72,9 +84,11 @@ class _TpMapsPageState extends State<TpMapsPage> {
           ),
           body: _isLoading
               ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF7A00)))
-              : _tpMaps.isEmpty
-                  ? _buildEmptyState(state, isDark)
-                  : RefreshIndicator(
+              : _error != null
+                  ? _buildErrorState(isDark)
+                  : _tpMaps.isEmpty
+                      ? _buildEmptyState(state, isDark)
+                      : RefreshIndicator(
                       color: const Color(0xFFFF7A00),
                       onRefresh: _fetchTpMaps,
                       child: ListView.builder(
@@ -85,6 +99,44 @@ class _TpMapsPageState extends State<TpMapsPage> {
                     ),
         );
       },
+    );
+  }
+
+  Widget _buildErrorState(bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 56, color: Color(0xFFFF7A00)),
+            const SizedBox(height: 16),
+            Text(
+              'TP Maps Unavailable',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error ?? 'Please check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600]),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _fetchTpMaps,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF7A00),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('RETRY'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -214,13 +266,19 @@ class _TpMapsPageState extends State<TpMapsPage> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const VaultPage()),
-                  );
+                  final tabController =
+                      widget.hideAppBar ? DefaultTabController.maybeOf(context) : null;
+                  if (tabController != null) {
+                    tabController.animateTo(1);
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const VaultPage()),
+                    );
+                  }
                 },
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                label: const Text('EXPLORE OFFICIAL GAZZETE & MAP PDF'),
+                label: const Text('EXPLORE OFFICIAL GAZETTE & MAP PDF'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFF7A00),
                   foregroundColor: Colors.white,

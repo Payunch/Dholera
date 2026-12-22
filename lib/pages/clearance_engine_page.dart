@@ -141,12 +141,14 @@ class _ClearanceEnginePageState extends State<ClearanceEnginePage> {
             children: [
               const Icon(Icons.calculate, color: Color(0xFFFF7A00), size: 24),
               const SizedBox(width: 10),
-              Text(
-                state.translate('fee_engine_title'),
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  state.translate('fee_engine_title'),
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
@@ -248,13 +250,22 @@ class _ClearanceEnginePageState extends State<ClearanceEnginePage> {
                 ),
               ),
               child: Center(
-                child: Text(
-                  type.toUpperCase(),
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : (isDark ? Colors.grey[400] : Colors.grey[700]),
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      type.toUpperCase(),
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white
+                            : (isDark ? Colors.grey[300] : Colors.grey[700]),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -277,7 +288,7 @@ class _ClearanceEnginePageState extends State<ClearanceEnginePage> {
         children: [
           const Text(
             'ESTIMATED SCRUTINY FEE',
-            style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
+            style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1),
           ),
           const SizedBox(height: 10),
           Text(
@@ -288,7 +299,7 @@ class _ClearanceEnginePageState extends State<ClearanceEnginePage> {
           const Text(
             '*Note: This is an algorithmic estimate based on base GDCR scrutiny rates. Exact clearance fees may vary based on FSI and road frontage.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white38, fontSize: 9, height: 1.4),
+            style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
           ),
           const SizedBox(height: 20),
           SizedBox(
@@ -304,7 +315,7 @@ class _ClearanceEnginePageState extends State<ClearanceEnginePage> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('REQUEST OFFICIAL SCRUTINY BREAKDOWN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+              child: const Text('REQUEST OFFICIAL SCRUTINY BREAKDOWN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
             ),
           ),
         ],

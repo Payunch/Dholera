@@ -226,5 +226,9 @@
   "fee_calculator": "Clearance & Fee Calculator",
   "clearance_hero_title": "Regulatory Clearance Engine",
   "nav_blogs": "Blogs",
-  "nav_investment_guide": "Investment Guide"
+  "nav_investment_guide": "Investment Guide",
+  "nav_discover": "Discover",
+  "nav_intelligence": "Intelligence",
+  "nav_maps_vault": "Maps & Vault",
+  "nav_investor_desk": "Investor Desk"
 }
