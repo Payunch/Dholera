@@ -8,15 +8,9 @@ import 'package:dholera_admin_flutter/blocs/localization/localization_bloc.dart'
 import 'package:dholera_admin_flutter/blocs/localization/localization_event.dart';
 import 'package:dholera_admin_flutter/config/app_target.dart';
 import 'package:dholera_admin_flutter/firebase_options.dart';
-import 'package:dholera_admin_flutter/models/project.dart';
-import 'package:dholera_admin_flutter/pages/about_page.dart';
-import 'package:dholera_admin_flutter/pages/clearance_engine_page.dart';
 import 'package:dholera_admin_flutter/pages/investor_landing_page.dart';
 import 'package:dholera_admin_flutter/pages/investor_profile_page.dart';
 import 'package:dholera_admin_flutter/pages/maps_vault_hub_page.dart';
-import 'package:dholera_admin_flutter/pages/plots_for_sale_page.dart';
-import 'package:dholera_admin_flutter/pages/project_detail_page.dart';
-import 'package:dholera_admin_flutter/pages/projects_page.dart';
 import 'package:dholera_admin_flutter/pages/settings_page.dart';
 import 'package:dholera_admin_flutter/pages/tp_maps_page.dart';
 import 'package:dholera_admin_flutter/pages/updates_page.dart';
@@ -431,21 +425,6 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   }
 
-  final sampleProject = Project(
-    id: 1,
-    slug: 'dholera-tp1-plots',
-    name: 'Dholera TP1 Residency',
-    category: 'Residential',
-    taglineKey: 'Prime NA Plots in Activation Zone',
-    descKey: 'Verified Collector NA residential plotting near ABCD building.',
-    plotSizes: '200 - 500 Sq.Yd',
-    offering: 'NA / NOC Clear',
-    roadWidth: '18m - 30m',
-    zoning: 'Residential TP1',
-    reraApproved: true,
-    location: 'TP 1, Dholera SIR',
-  );
-
   final pages = <String, Widget Function()>{
     'UserSplashPage': () => const UserSplashPage(),
     'UserAuthPage': () => const UserAuthPage(),
@@ -458,11 +437,6 @@ void main() {
     'VaultPage': () => const VaultPage(),
     'InvestorProfilePage': () => const InvestorProfilePage(),
     'SettingsPage': () => const SettingsPage(),
-    'ProjectsPage': () => const ProjectsPage(),
-    'ProjectDetailPage': () => ProjectDetailPage(project: sampleProject),
-    'PlotsForSalePage': () => const PlotsForSalePage(),
-    'ClearanceEnginePage': () => const ClearanceEnginePage(),
-    'AboutPage': () => const AboutPage(),
   };
 
   for (final entry in pages.entries) {

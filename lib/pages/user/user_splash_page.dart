@@ -5,7 +5,6 @@ import '../../blocs/auth/auth_state.dart';
 import '../../blocs/preferences/preferences_bloc.dart';
 import '../../services/api_service.dart';
 import '../../services/app_update_service.dart';
-import '../language_page.dart';
 import '../onboarding_page.dart';
 import 'user_auth_page.dart';
 import 'user_bottom_nav_bar.dart';
@@ -52,9 +51,7 @@ class _UserSplashPageState extends State<UserSplashPage> {
       final prefState = context.read<PreferencesBloc>().state;
       final authState = context.read<AuthBloc>().state;
 
-      if (!prefState.isLanguageSelected) {
-        _replacePage(const LanguagePage());
-      } else if (!prefState.isOnboardingDone) {
+      if (!prefState.isOnboardingDone) {
         _replacePage(const OnboardingPage());
       } else if (authState.status == AuthStatus.authenticated &&
           authState.role == AppRole.userInvestor) {

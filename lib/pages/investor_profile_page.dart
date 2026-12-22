@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
-import 'package:flutter/foundation.dart';
 import '../blocs/localization/localization_bloc.dart';
 import '../blocs/localization/localization_event.dart';
 import '../blocs/localization/localization_state.dart';
@@ -17,14 +16,6 @@ import '../blocs/theme/theme_state.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
 import '../theme/board_theme.dart';
-import 'about_page.dart';
-import 'contact_page.dart';
-import 'government_schemes_page.dart';
-import 'investment_guide_page.dart';
-import 'plots_for_sale_page.dart';
-import 'portals_page.dart';
-import 'smart_city_page.dart';
-import 'travel_lifestyle_page.dart';
 import 'user/investor_onboarding_setup_page.dart';
 
 class InvestorProfilePage extends StatefulWidget {
@@ -782,12 +773,9 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ContactPage()),
-                      );
-                    },
+                    onPressed: () => _launchUrl(
+                      'https://wa.me/918200448270?text=Hi%20Naresh,%20I%20would%20like%20to%20request%20a%20free%20on-site%20visit%20and%20land%20records%20verification%20in%20Dholera.',
+                    ),
                     icon: const Icon(
                       Icons.calendar_month_outlined,
                       size: 16,
@@ -809,110 +797,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
 
           const SizedBox(height: 24),
 
-          // 4. SIR Knowledge Base & Directories
-          _buildSectionHeader('SIR DIRECTORIES & REFERENCE GUIDES', isDark),
-          const SizedBox(height: 10),
-          Material(
-            color: isDark ? const Color(0xFF0F172A) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _buildDirectoryTile(
-                  icon: Icons.landscape_outlined,
-                  title: 'Verified Plots & Land Catalog',
-                  subtitle: 'RERA residential, commercial & industrial plots',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PlotsForSalePage()),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.trending_up_rounded,
-                  title: '5-Step Investment Roadmap',
-                  subtitle: 'TP Schemes, GDCR zoning & title clearance guide',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const InvestmentGuidePage(),
-                    ),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.account_balance_outlined,
-                  title: 'Gujarat Semiconductor & IT Policies',
-                  subtitle: '75% power/water subsidies & state incentives',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const GovernmentSchemesPage(),
-                    ),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.smart_toy_outlined,
-                  title: 'Smart City Infrastructure (SCADA)',
-                  subtitle: 'Subterranean utility ducts & 4400MW solar park',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SmartCityPage()),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.flight_takeoff_outlined,
-                  title: 'Expressway & International Airport',
-                  subtitle: 'NH-751 45-min commute & Navagam airport transit',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const TravelLifestylePage(),
-                    ),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.public_outlined,
-                  title: 'Official Govt Verification Portals',
-                  subtitle: 'AnyRoR 7/12, Gujarat RERA, and GIDC links',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PortalsPage()),
-                  ),
-                ),
-                _buildDivider(isDark),
-                _buildDirectoryTile(
-                  icon: Icons.info_outline_rounded,
-                  title: 'About Dholera Platform',
-                  subtitle: 'Our mission, data accuracy & founder credentials',
-                  isDark: isDark,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AboutPage()),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // 5. Preferences, Privacy & Account Actions
+          // 4. Preferences, Privacy & Account Actions
           _buildSectionHeader('APP PREFERENCES & PRIVACY', isDark),
           const SizedBox(height: 10),
           Material(
@@ -1147,42 +1032,6 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
           color: isDark ? Colors.grey[400] : Colors.grey[600],
         ),
       ),
-    );
-  }
-
-  Widget _buildDirectoryTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool isDark,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: isDark ? Colors.amber.shade300 : const Color(0xFFD97706),
-        ),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(
-          fontSize: 11,
-          color: isDark ? Colors.grey[400] : Colors.grey[600],
-        ),
-      ),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
-      onTap: onTap,
     );
   }
 

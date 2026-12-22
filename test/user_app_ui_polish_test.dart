@@ -4,13 +4,9 @@ import 'package:dholera_admin_flutter/blocs/localization/localization_state.dart
 import 'package:dholera_admin_flutter/blocs/theme/theme_state.dart';
 import 'package:dholera_admin_flutter/config/app_target.dart';
 import 'package:dholera_admin_flutter/firebase_options.dart';
-import 'package:dholera_admin_flutter/models/project.dart';
-import 'package:dholera_admin_flutter/pages/about_page.dart';
-import 'package:dholera_admin_flutter/pages/clearance_engine_page.dart';
 import 'package:dholera_admin_flutter/pages/investor_landing_page.dart';
 import 'package:dholera_admin_flutter/pages/investor_profile_page.dart';
 import 'package:dholera_admin_flutter/pages/maps_vault_hub_page.dart';
-import 'package:dholera_admin_flutter/pages/project_detail_page.dart';
 import 'package:dholera_admin_flutter/pages/settings_page.dart';
 import 'package:dholera_admin_flutter/pages/tp_maps_page.dart';
 import 'package:dholera_admin_flutter/pages/updates_page.dart';
@@ -310,41 +306,6 @@ void main() {
           dark: dark,
         );
         expect(find.byType(SettingsPage), findsOneWidget);
-
-        await pumpScaledInTheme(
-          tester,
-          child: const AboutPage(),
-          dark: dark,
-        );
-        expect(find.text('ABOUT DHOLERA'), findsOneWidget);
-
-        await pumpScaledInTheme(
-          tester,
-          child: const ClearanceEnginePage(),
-          dark: dark,
-        );
-        expect(find.byType(ClearanceEnginePage), findsOneWidget);
-
-        final sampleProject = Project(
-          id: 1,
-          slug: 'dholera-tp1-plots',
-          name: 'Dholera TP1 Residency',
-          category: 'Residential',
-          taglineKey: 'Prime NA Plots in Activation Zone',
-          descKey: 'Verified Collector NA residential plotting near ABCD building.',
-          plotSizes: '200 - 500 Sq.Yd',
-          offering: 'NA / NOC Clear',
-          roadWidth: '18m - 30m',
-          zoning: 'Residential TP1',
-          reraApproved: true,
-        );
-        await pumpScaledInTheme(
-          tester,
-          child: ProjectDetailPage(project: sampleProject),
-          dark: dark,
-        );
-        expect(find.text('Dholera TP1 Residency'), findsOneWidget);
-        expect(find.text('WHATSAPP INQUIRY'), findsOneWidget);
 
         await unmountAndFlush(tester);
       });
