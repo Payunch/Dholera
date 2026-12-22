@@ -289,7 +289,7 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                   else
                     Html(
                       data: update.content.isNotEmpty
-                          ? _normalizeHtmlImages(update.content)
+                          ? _prepareHtmlContent(update.content)
                           : '<p>No content details found for this update.</p>',
                       extensions: [
                         TagExtension(
@@ -448,6 +448,39 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
         ],
       ),
     );
+  }
+
+  String _prepareHtmlContent(String raw) {
+    var html = raw;
+    // Strip web CTA shortcodes that are not rendered as React widgets on mobile
+    html = html.replaceAll(
+      RegExp(r'<p>\s*\{\{[^}]+\}\}\s*</p>|\{\{[^}]+\}\}', caseSensitive: false),
+      '',
+    );
+    // Convert legacy Markdown emphasis (**bold**, *italic*) into HTML
+    html = html.replaceAllMapped(
+      RegExp(r'\*\*([^*]+)\*\*'),
+      (m) => '<strong>${m.group(1)}</strong>',
+    );
+    html = html.replaceAllMapped(
+      RegExp(r'(?<!\*)\*([^*\n]+)\*(?!\*)'),
+      (m) => '<em>${m.group(1)}</em>',
+    );
+    // Convert double-newline plain-text breaks into <p> blocks if needed
+    if (html.contains('\n\n')) {
+      final blocks = html.split(RegExp(r'\n{2,}'));
+      html = blocks.map((b) {
+        final t = b.trim();
+        if (t.isEmpty) return '';
+        if (RegExp(r'^<(p|h[1-6]|ul|ol|li|div|table|blockquote|img)\b',
+                caseSensitive: false)
+            .hasMatch(t)) {
+          return t;
+        }
+        return '<p>${t.replaceAll('\n', '<br/>')}</p>';
+      }).join('\n');
+    }
+    return _normalizeHtmlImages(html);
   }
 
   String _normalizeHtmlImages(String html) {

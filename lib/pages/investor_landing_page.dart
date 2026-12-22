@@ -220,30 +220,21 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
   Future<void> _fetchInsights() async {
     try {
       final lang = context.read<LocalizationBloc>().state.locale.languageCode;
-      final updatesResponse =
-          await _apiService.getUpdates(lang: lang, audience: 'app');
-      final projectsResponse = await _apiService.getProjects();
+      final updatesResponse = await _apiService.getUpdates(
+        lang: lang,
+        audience: 'app',
+        exclusiveOnly: true,
+      );
 
       if (mounted) {
         setState(() {
           if (updatesResponse['success'] == true) {
             final allUpdates = AppUpdate.fromList(updatesResponse['updates']);
-            final exclusive =
-                allUpdates.where((u) => u.published && u.isExclusive).toList();
-            _latestInsights = (exclusive.isNotEmpty
-                    ? exclusive
-                    : allUpdates.where((u) => u.published).toList())
-                .take(3)
-                .toList();
+            _latestInsights =
+                allUpdates.where((u) => u.published).toList();
             if (_latestInsights.isNotEmpty) {
               _checkAndNotifyNewInsight(_latestInsights.first);
             }
-          }
-          if (projectsResponse['success'] == true) {
-            final allProjects = (projectsResponse['projects'] as List)
-                .map((p) => Project.fromJson(p))
-                .toList();
-            _featuredProjects = allProjects.take(3).toList();
           }
           _isInsightsLoading = false;
         });
@@ -320,14 +311,41 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildWelcomeAndOnboardingCard(context),
-                        const SizedBox(height: 16),
-                        _buildTpQuickStrip(context),
                         const SizedBox(height: 22),
-                        _buildTrustBanner(context, state),
-                        const SizedBox(height: 22),
-                        _buildDholeraDefinitionCard(context, isDark),
-                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: _buildSectionTitle(
+                                context,
+                                'Exclusive Content',
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const AppExclusiveNewsPage(),
+                                ),
+                              ),
+                              child: const Text(
+                                'SEE ALL',
+                                style: TextStyle(
+                                  color: Color(0xFFFF7A00),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
                         _buildLatestNewsBanner(context),
+                        if (_latestInsights.length > 1) ...[
+                          const SizedBox(height: 18),
+                          ..._latestInsights
+                              .skip(1)
+                              .map((u) => _buildInsightCard(context, u)),
+                        ],
                         const SizedBox(height: 24),
                         Center(
                           child: Wrap(
