@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 class Lead {
   final int id;
+  final int? userId;
   final String name;
   final String phone;
   final String? email;
@@ -22,11 +25,19 @@ class Lead {
   final String? browserFingerprint;
   final List<dynamic>? sessions;
   final List<String>? visitedPagesList;
+  final Map<String, dynamic>? investorPreferences;
+  final int whatsappSentCount;
+  final String? whatsappStatus;
+  final String? whatsappErrorMessage;
+  final List<dynamic>? whatsappLogs;
 
   bool get isVerified => verified;
+  bool get isAppUserSynced =>
+      userId != null || source.toLowerCase().contains('app signup');
 
   Lead({
     required this.id,
+    this.userId,
     required this.name,
     required this.phone,
     this.email,
@@ -48,17 +59,61 @@ class Lead {
     this.browserFingerprint,
     this.sessions,
     this.visitedPagesList,
+    this.investorPreferences,
+    this.whatsappSentCount = 0,
+    this.whatsappStatus,
+    this.whatsappErrorMessage,
+    this.whatsappLogs,
   });
 
   factory Lead.fromJson(Map<String, dynamic> json) {
-    // Handle visitedPages which can be string or list from backend merged intelligence
     List<String>? pages;
     if (json['visitedPages'] is List) {
       pages = List<String>.from(json['visitedPages']);
     }
 
+    Map<String, dynamic>? preferences;
+    final rawPrefs = json['investor_preferences'] ?? json['investorPreferences'];
+    if (rawPrefs is Map) {
+      preferences = Map<String, dynamic>.from(rawPrefs);
+    } else if (rawPrefs is String && rawPrefs.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawPrefs);
+        if (decoded is Map) {
+          preferences = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final rawLogs = json['whatsappLogs'] ?? json['whatsapp_logs'];
+    final logs = rawLogs is List ? rawLogs : null;
+    final latestLog = (logs != null && logs.isNotEmpty && logs.first is Map)
+        ? Map<String, dynamic>.from(logs.first as Map)
+        : null;
+
+    final sentCount = json['whatsapp_sent_count'] is num
+        ? (json['whatsapp_sent_count'] as num).toInt()
+        : (int.tryParse(json['whatsapp_sent_count']?.toString() ?? '0') ?? 0);
+
+    String? waStatus = json['whatsapp_status']?.toString() ??
+        json['last_whatsapp_status']?.toString() ??
+        latestLog?['status']?.toString();
+    if ((waStatus == null || waStatus.isEmpty) && sentCount > 0) {
+      waStatus = 'sent';
+    }
+
+    final waError = json['whatsapp_error_message']?.toString() ??
+        latestLog?['error_message']?.toString();
+
+    final parsedUserId = json['user_id'] is int
+        ? json['user_id'] as int
+        : int.tryParse(json['user_id']?.toString() ?? '');
+
     return Lead(
-      id: json['id'] is int ? json['id'] : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
+      id: json['id'] is int
+          ? json['id']
+          : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
+      userId: parsedUserId,
       name: json['name']?.toString() ?? 'Unknown',
       phone: json['phone']?.toString() ?? '',
       email: json['email']?.toString(),
@@ -67,12 +122,17 @@ class Lead {
           ? (json['totalTimeSpent'] as num).toInt()
           : (json['timeSpent'] is num
               ? (json['timeSpent'] as num).toInt()
-              : (int.tryParse(json['totalTimeSpent']?.toString() ?? json['timeSpent']?.toString() ?? '0') ?? 0))),
+              : (int.tryParse(
+                    json['totalTimeSpent']?.toString() ??
+                        json['timeSpent']?.toString() ??
+                        '0',
+                  ) ??
+                  0))),
       status: json['status']?.toString() ?? 'New',
       visitedPages: json['visited_pages']?.toString(),
       notes: json['notes']?.toString(),
-      lastContacted: json['last_contacted'] != null 
-          ? DateTime.tryParse(json['last_contacted'].toString()) 
+      lastContacted: json['last_contacted'] != null
+          ? DateTime.tryParse(json['last_contacted'].toString())
           : null,
       verified: _asBool(json['verified']),
       returningVisitor: _asBool(json['returning_visitor']),
@@ -90,6 +150,11 @@ class Lead {
       browserFingerprint: json['browserFingerprint']?.toString(),
       sessions: json['sessions'] is List ? json['sessions'] : null,
       visitedPagesList: pages,
+      investorPreferences: preferences,
+      whatsappSentCount: sentCount,
+      whatsappStatus: waStatus,
+      whatsappErrorMessage: waError,
+      whatsappLogs: logs,
     );
   }
 
@@ -107,7 +172,10 @@ class Lead {
 
   factory Lead.fromLocalMap(Map<String, dynamic> map) {
     return Lead(
-      id: map['id'] is int ? map['id'] : (int.tryParse(map['id']?.toString() ?? '0') ?? 0),
+      id: map['id'] is int
+          ? map['id']
+          : (int.tryParse(map['id']?.toString() ?? '0') ?? 0),
+      userId: int.tryParse(map['user_id']?.toString() ?? ''),
       name: map['name']?.toString() ?? 'Unknown',
       phone: map['phone']?.toString() ?? '',
       source: map['source']?.toString() ?? 'Push',
@@ -131,6 +199,7 @@ class Lead {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
+      if (userId != null) 'user_id': userId,
       'name': name,
       'phone': phone,
       'email': email,
@@ -152,6 +221,13 @@ class Lead {
       'browserFingerprint': browserFingerprint,
       'sessions': sessions,
       'visitedPages': visitedPagesList,
+      if (investorPreferences != null)
+        'investor_preferences': investorPreferences,
+      'whatsapp_sent_count': whatsappSentCount,
+      if (whatsappStatus != null) 'whatsapp_status': whatsappStatus,
+      if (whatsappErrorMessage != null)
+        'whatsapp_error_message': whatsappErrorMessage,
+      if (whatsappLogs != null) 'whatsappLogs': whatsappLogs,
     };
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../config/api_config.dart';
-import 'login_page.dart'; // Just in case they want to fall back to the native login
+import 'admin/admin_login_page.dart';
 
 class AdminWebViewPage extends StatefulWidget {
   const AdminWebViewPage({super.key});
@@ -17,12 +17,10 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
   @override
   void initState() {
     super.initState();
-    
-    // Convert API URL to the Frontend URL
-    // Assuming Next.js Admin is hosted at the same root but without /api
+
     String adminUrl = ApiConfig.productionUrl.replaceAll('/api', '/admin');
     if (ApiConfig.useLocalBackend) {
-       adminUrl = 'http://${ApiConfig.localIp}:3000/admin';
+      adminUrl = 'http://${ApiConfig.localIp}:3000/admin';
     }
 
     _controller = WebViewController()
@@ -31,17 +29,13 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (String url) {
-            setState(() {
-              _isLoading = true;
-            });
+            if (mounted) setState(() => _isLoading = true);
           },
           onPageFinished: (String url) {
-            setState(() {
-              _isLoading = false;
-            });
+            if (mounted) setState(() => _isLoading = false);
           },
           onWebResourceError: (WebResourceError error) {
-            debugPrint('WebView Error: \${error.description}');
+            debugPrint('WebView Error: ${error.description}');
           },
         ),
       )
@@ -51,18 +45,21 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
   void _navigateTo(String path) {
     String baseUrl = ApiConfig.productionUrl.replaceAll('/api', '');
     if (ApiConfig.useLocalBackend) {
-       baseUrl = 'http://${ApiConfig.localIp}:3000';
+      baseUrl = 'http://${ApiConfig.localIp}:3000';
     }
     _controller.loadRequest(Uri.parse('$baseUrl$path'));
-    Navigator.pop(context); // close drawer
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.black,
+        title: const Text(
+          'Admin Web Console',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: const Color(0xFF0F172A),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -76,14 +73,24 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
           padding: EdgeInsets.zero,
           children: [
             const DrawerHeader(
-              decoration: BoxDecoration(color: Colors.black),
+              decoration: BoxDecoration(color: Color(0xFF0F172A)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('Dholera Smart City', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Dholera Admin Console',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   SizedBox(height: 8),
-                  Text('Admin Portal', style: TextStyle(color: Colors.grey, fontSize: 14)),
+                  Text(
+                    'Executive Operations',
+                    style: TextStyle(color: Colors.amber, fontSize: 14),
+                  ),
                 ],
               ),
             ),
@@ -100,20 +107,18 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
             ListTile(
               leading: const Icon(Icons.analytics),
               title: const Text('Analytics'),
-              onTap: () => _navigateTo('/admin/analytics'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.campaign),
-              title: const Text('Campaigns'),
-              onTap: () => _navigateTo('/admin/campaigns'),
+              onTap: () => _navigateTo('/admin/insights'),
             ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.phone_android),
-              title: const Text('Native Login (Fallback)'),
+              title: const Text('Native Admin Login'),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AdminLoginPage()),
+                );
               },
             ),
           ],
@@ -124,7 +129,7 @@ class _AdminWebViewPageState extends State<AdminWebViewPage> {
           WebViewWidget(controller: _controller),
           if (_isLoading)
             const Center(
-              child: CircularProgressIndicator(color: Colors.black),
+              child: CircularProgressIndicator(color: Colors.amber),
             ),
         ],
       ),

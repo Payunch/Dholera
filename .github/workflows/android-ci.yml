@@ -1,4 +1,4 @@
-name: Android CI (assemble Prod)
+name: Android CI (assemble User & Admin Prod)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-android-prod:
-    name: Build Android Prod APK
+    name: Build Android User & Admin Prod APKs
     runs-on: ubuntu-latest
     env:
       JAVA_HOME: /usr/lib/jvm/zulu-17-amd64
@@ -22,6 +22,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
       - name: Install Android SDK components
         run: |
           sudo apt-get update
@@ -30,36 +36,43 @@ jobs:
           mkdir -p "$SDK_ROOT/cmdline-tools"
           curl -sSLo /tmp/cmdline_tools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
           unzip -q /tmp/cmdline_tools.zip -d "$SDK_ROOT/cmdline-tools"
-          # normalize to latest
           mkdir -p "$SDK_ROOT/cmdline-tools/latest"
           mv "$SDK_ROOT/cmdline-tools/tools"/* "$SDK_ROOT/cmdline-tools/latest/" || true
           export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses
-          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
         shell: bash
 
       - name: Prepare Gradle properties (inject AdMob App ID)
         env:
           ADMOB_APP_ID_PROD: ${{ secrets.ADMOB_APP_ID_PROD }}
         run: |
-          # Write a local gradle.properties so the build will substitute the placeholder
           echo "ADMOB_APP_ID_PROD=${ADMOB_APP_ID_PROD}" >> android/gradle.properties
 
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+      - name: Install dependencies
+        run: flutter pub get
 
-      - name: Build Prod APK
-        run: ./gradlew -p android assembleProdRelease --no-daemon --stacktrace
+      - name: Build User Prod APK
+        run: flutter build apk --release --flavor userProd -t lib/main_user.dart
 
-      - name: Upload APK
+      - name: Build Admin Prod APK
+        run: flutter build apk --release --flavor adminProd -t lib/main_admin.dart
+
+      - name: Upload User APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: app-prod-apk
-          path: android/app/build/outputs/apk/prod/release/*.apk
+          name: user-prod-apk
+          path: build/app/outputs/flutter-apk/*userProd*.apk
+
+      - name: Upload Admin APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-prod-apk
+          path: build/app/outputs/flutter-apk/*adminProd*.apk
 
       - name: Clean up sensitive file
         if: always()
         run: |
-          # Remove local gradle.properties entries to avoid leaking secrets into workspace
           sed -i '/ADMOB_APP_ID_PROD/d' android/gradle.properties || true

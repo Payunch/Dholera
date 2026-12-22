@@ -191,16 +191,18 @@ class _BlogEditorPageState extends State<BlogEditorPage>
           _seoReview = SeoReviewResult.fromJson(res['data'] ?? res);
         });
       } else {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('AI Review Failed: ${res['error']}')),
           );
+        }
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('AI Review Error: $e')));
+      }
     } finally {
       if (mounted) setState(() => _isReviewing = false);
     }
@@ -209,19 +211,27 @@ class _BlogEditorPageState extends State<BlogEditorPage>
   void _applySeoSuggestions() {
     if (_seoReview == null) return;
     setState(() {
-      if (_seoReview!.seoTitle.isNotEmpty)
+      if (_seoReview!.seoTitle.isNotEmpty) {
         _seoTitleController.text = _seoReview!.seoTitle;
-      if (_seoReview!.metaDescription.isNotEmpty)
+      }
+      if (_seoReview!.metaDescription.isNotEmpty) {
         _seoDescriptionController.text = _seoReview!.metaDescription;
-      if (_seoReview!.slug.isNotEmpty) _slugController.text = _seoReview!.slug;
-      if (_seoReview!.primaryKeyword.isNotEmpty)
+      }
+      if (_seoReview!.slug.isNotEmpty) {
+        _slugController.text = _seoReview!.slug;
+      }
+      if (_seoReview!.primaryKeyword.isNotEmpty) {
         _seoKeywordsController.text = _seoReview!.primaryKeyword;
-      if (_seoReview!.imageAltText.isNotEmpty)
+      }
+      if (_seoReview!.imageAltText.isNotEmpty) {
         _imageAltTextController.text = _seoReview!.imageAltText;
-      if (_seoReview!.imageTitle.isNotEmpty)
+      }
+      if (_seoReview!.imageTitle.isNotEmpty) {
         _imageTitleController.text = _seoReview!.imageTitle;
-      if (_seoReview!.tags.isNotEmpty)
+      }
+      if (_seoReview!.tags.isNotEmpty) {
         _tagsController.text = _seoReview!.tags.join(', ');
+      }
     });
   }
 
@@ -348,7 +358,7 @@ class _BlogEditorPageState extends State<BlogEditorPage>
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _category,
+              initialValue: _category,
               decoration: const InputDecoration(
                 labelText: 'Category',
                 border: OutlineInputBorder(),
@@ -396,7 +406,7 @@ class _BlogEditorPageState extends State<BlogEditorPage>
                 if (_pickedFile != null || _existingImageUrl != null)
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      value: _imagePosition,
+                      initialValue: _imagePosition,
                       decoration: const InputDecoration(
                         labelText: 'Position',
                         border: OutlineInputBorder(),
@@ -573,9 +583,9 @@ class _BlogEditorPageState extends State<BlogEditorPage>
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Text(
+                        const Text(
                           'Estimated Score: ',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           '${_seoReview!.estimatedScore}/100',

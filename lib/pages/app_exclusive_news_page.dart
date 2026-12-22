@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
 import '../blocs/localization/localization_bloc.dart';
+import '../config/app_target.dart';
 import '../models/app_update.dart';
 import '../services/api_service.dart';
-import 'blog_editor_page.dart';
 import 'update_detail_page.dart';
 
 class AppExclusiveNewsPage extends StatefulWidget {
@@ -65,13 +66,10 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
     }
   }
 
-  void _openEditor() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const BlogEditorPage(initialExclusive: true),
-      ),
-    );
+  Future<void> _openEditor() async {
+    final launcher = AppNavigation.blogEditorLauncher;
+    if (launcher == null || !AppTargetConfig.isAdmin) return;
+    final result = await launcher(context, initialExclusive: true);
     if (result == true) {
       await _fetchUpdates();
     }
@@ -79,11 +77,14 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.read<AuthBloc>().state.role == AppRole.adminOwner;
+    final isAdmin = AppTargetConfig.isAdmin &&
+        context.read<AuthBloc>().state.role == AppRole.adminOwner &&
+        AppNavigation.blogEditorLauncher != null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: Text(
           'EXCLUSIVE NEWS',
@@ -110,7 +111,10 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text(
                 'New App Only',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             )
           : null,
@@ -141,7 +145,9 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                             ),
                             child: Container(
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(28),
                                 border: Border.all(
                                   color: isDark
@@ -150,7 +156,9 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+                                    color: Colors.black.withValues(
+                                      alpha: isDark ? 0.35 : 0.06,
+                                    ),
                                     blurRadius: 28,
                                     offset: const Offset(0, 12),
                                   ),
@@ -169,10 +177,14 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                         child: Image.network(
                                           update.resolvedImageUrl!,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Container(
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
                                             color: Colors.blueGrey[50],
                                             child: const Center(
-                                              child: Icon(Icons.image_not_supported_outlined, color: Colors.grey),
+                                              child: Icon(
+                                                Icons.image_not_supported_outlined,
+                                                color: Colors.grey,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -181,18 +193,22 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                   Padding(
                                     padding: const EdgeInsets.all(22),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
                                             Container(
-                                              padding: const EdgeInsets.symmetric(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
                                                 horizontal: 10,
                                                 vertical: 6,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: Colors.orange.withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(999),
+                                                color: Colors.orange
+                                                    .withValues(alpha: 0.12),
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
                                               ),
                                               child: const Text(
                                                 'APP ONLY',
@@ -206,7 +222,8 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                             ),
                                             const Spacer(),
                                             Text(
-                                              DateFormat('MMM d, yyyy').format(update.createdAt),
+                                              DateFormat('MMM d, yyyy')
+                                                  .format(update.createdAt),
                                               style: GoogleFonts.inter(
                                                 fontSize: 10,
                                                 color: Colors.grey[500],
@@ -222,12 +239,17 @@ class _AppExclusiveNewsPageState extends State<AppExclusiveNewsPage> {
                                             fontSize: 22,
                                             fontWeight: FontWeight.w900,
                                             height: 1.15,
-                                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A),
                                           ),
                                         ),
                                         const SizedBox(height: 12),
                                         Text(
-                                          update.content.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
+                                          update.content.replaceAll(
+                                            RegExp(r'<[^>]*>|&[^;]+;'),
+                                            ' ',
+                                          ),
                                           maxLines: 4,
                                           overflow: TextOverflow.ellipsis,
                                           style: GoogleFonts.inter(

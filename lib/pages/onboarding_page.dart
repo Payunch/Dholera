@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../blocs/preferences/preferences_bloc.dart';
 import '../blocs/preferences/preferences_event.dart';
 import '../services/notification_service.dart';
-import 'login_page.dart';
+import 'user/user_auth_page.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -19,31 +19,38 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final List<OnboardingItem> _items = [
     OnboardingItem(
       title: 'Verified Intelligence',
-      description: 'Access real-time TP maps and land records cross-checked with official data.',
+      description:
+          'Access real-time TP maps and land records cross-checked with official data.',
       image: 'assets/images/345-1-e1777985454613-300x271.jpeg',
     ),
     OnboardingItem(
       title: 'Smart Analytics',
-      description: 'Track Dholera\'s growth with precision data and investment insights.',
+      description:
+          'Track Dholera\'s growth with precision data and investment insights.',
       image: 'assets/images/sub2.png',
     ),
     OnboardingItem(
       title: 'Priority Connection',
-      description: 'Directly connect with experts for verified plot inquiries and support.',
+      description:
+          'Directly connect with experts for verified plot inquiries and support.',
       image: 'assets/images/logo.png',
     ),
   ];
 
   void _finishOnboarding() async {
     context.read<PreferencesBloc>().add(OnboardingCompleted());
-    
-    // Sync notification token
     await NotificationService().syncTokenWithBackend();
 
     if (!mounted) return;
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
+      MaterialPageRoute(builder: (_) => const UserAuthPage()),
     );
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -62,11 +69,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Image.asset(item.image, height: 200, errorBuilder: (_, __, ___) => const Icon(Icons.image, size: 200)),
+                    Image.asset(
+                      item.image,
+                      height: 200,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.image, size: 200),
+                    ),
                     const SizedBox(height: 40),
                     Text(
                       item.title,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),
@@ -99,7 +114,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       width: _currentPage == index ? 24 : 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: _currentPage == index ? Colors.orange : Colors.grey[300],
+                        color: _currentPage == index
+                            ? Colors.orange
+                            : Colors.grey[300],
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -116,7 +133,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       _finishOnboarding();
                     }
                   },
-                  icon: Icon(_currentPage == _items.length - 1 ? Icons.check_circle : Icons.arrow_circle_right),
+                  icon: Icon(
+                    _currentPage == _items.length - 1
+                        ? Icons.check_circle
+                        : Icons.arrow_circle_right,
+                  ),
                   color: Colors.orange,
                   iconSize: 48,
                 ),
@@ -134,5 +155,9 @@ class OnboardingItem {
   final String description;
   final String image;
 
-  OnboardingItem({required this.title, required this.description, required this.image});
+  OnboardingItem({
+    required this.title,
+    required this.description,
+    required this.image,
+  });
 }

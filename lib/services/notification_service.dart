@@ -5,11 +5,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'api_service.dart';
+import '../apps/app_navigation.dart';
 import '../config/api_config.dart';
+import '../config/app_target.dart';
 import '../models/app_update.dart';
 import '../pages/update_detail_page.dart';
 import '../pages/updates_page.dart';
+import 'api_service.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -99,21 +101,50 @@ class NotificationService {
       }
     }));
 
-    // 4. All normal app users receive published market insights.
-    try {
-      await _fcm.subscribeToTopic('investors');
-    } catch (e) {
-      if (kDebugMode) print('Subscribe to topic error: $e');
+    // 4. Gate topic subscriptions strictly by AppTarget
+    if (AppTargetConfig.isUser) {
+      try {
+        await _fcm.subscribeToTopic('investors');
+      } catch (e) {
+        if (kDebugMode) print('Subscribe to investors topic error: $e');
+      }
+    } else {
+      // Ensure admin build does not subscribe to investor broadcast topic
+      try {
+        await _fcm.unsubscribeFromTopic('investors');
+      } catch (_) {}
     }
+
     _fcm.onTokenRefresh.listen((_) => syncTokenWithBackend());
 
     // 5. Sync token if already logged in
     await syncTokenWithBackend();
   }
 
+  Future<void> syncAdminTopicSubscription(bool isAuthenticatedAdmin) async {
+    if (!AppTargetConfig.isAdmin) return;
+    try {
+      if (isAuthenticatedAdmin) {
+        await _fcm.subscribeToTopic('admin_alerts');
+      } else {
+        await _fcm.unsubscribeFromTopic('admin_alerts');
+      }
+    } catch (e) {
+      if (kDebugMode) print('Admin topic subscription sync error: $e');
+    }
+  }
+
   void _handleNotificationClick(Map<String, dynamic> data) {
     if (kDebugMode) print('Handling notification click: $data');
     _dataStreamController.add(data);
+
+    final handler = AppNavigation.notificationTapHandler;
+    if (handler != null) {
+      handler(data);
+      return;
+    }
+
+    if (!AppTargetConfig.isUser) return;
 
     final nav = navigatorKey?.currentState;
     if (nav == null) {
@@ -158,20 +189,26 @@ class NotificationService {
 
   Future<void> syncTokenWithBackend() async {
     try {
-      final leadToken = await _apiService.getAuthToken();
-      if (leadToken == null) return;
+      final authToken = await _apiService.getAuthToken();
+      if (authToken == null || authToken.isEmpty) return;
 
       final fcmToken = await getToken();
-      if (fcmToken == null) return;
+      if (fcmToken == null || fcmToken.isEmpty) return;
 
       final headers = await _apiService.getMutationHeaders();
-      headers['x-lead-token'] = leadToken;
+      headers['Authorization'] = 'Bearer $authToken';
+      if (authToken.startsWith('LT_')) {
+        headers['x-lead-token'] = authToken;
+      }
 
       await http
           .post(
-            Uri.parse('${ApiConfig.apiBaseUrl}/preferences/fcm-token'),
+            Uri.parse(ApiConfig.fcmTokenEndpoint),
             headers: headers,
-            body: jsonEncode({'fcmToken': fcmToken}),
+            body: jsonEncode({
+              'fcmToken': fcmToken,
+              'appTarget': AppTargetConfig.current.name,
+            }),
           )
           .timeout(const Duration(seconds: 10));
 
@@ -213,7 +250,7 @@ class NotificationService {
 
     await _localNotifications.show(
       id: message.hashCode,
-      title: message.notification?.title ?? 'Dholera Platform',
+      title: message.notification?.title ?? AppTargetConfig.appTitle,
       body: message.notification?.body,
       notificationDetails: details,
       payload: jsonEncode(message.data),

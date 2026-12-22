@@ -1,31 +1,36 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../blocs/leads/leads_bloc.dart';
 import '../blocs/leads/leads_event.dart';
 import '../blocs/leads/leads_state.dart';
-import '../models/lead.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:file_picker/file_picker.dart';
-import '../theme/app_colors.dart';
 import '../config/api_config.dart';
+import '../models/lead.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 
 class LeadsPage extends StatelessWidget {
   const LeadsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: isDark ? const Color(0xFF020617) : AppColors.background,
       appBar: AppBar(
-        title: const Text('Intelligence Hub', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Leads CRM',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        foregroundColor: AppColors.textPrimary,
+        foregroundColor: isDark ? Colors.white : AppColors.textPrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.download_rounded),
@@ -34,7 +39,9 @@ class LeadsPage extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => context.read<LeadsBloc>().add(const FetchLeadsRequested(refresh: true)),
+            onPressed: () => context
+                .read<LeadsBloc>()
+                .add(const FetchLeadsRequested(refresh: true)),
             tooltip: 'Refresh Vault',
           ),
         ],
@@ -42,7 +49,9 @@ class LeadsPage extends StatelessWidget {
       body: BlocBuilder<LeadsBloc, LeadsState>(
         builder: (context, state) {
           if (state.status == LeadsStatus.loading && state.leads.isEmpty) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.amber),
+            );
           }
 
           if (state.status == LeadsStatus.failure && state.leads.isEmpty) {
@@ -55,7 +64,9 @@ class LeadsPage extends StatelessWidget {
                   Text(state.errorMessage ?? 'Unknown error occurred'),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => context.read<LeadsBloc>().add(const FetchLeadsRequested(refresh: true)),
+                    onPressed: () => context
+                        .read<LeadsBloc>()
+                        .add(const FetchLeadsRequested(refresh: true)),
                     child: const Text('RETRY'),
                   ),
                 ],
@@ -69,8 +80,11 @@ class LeadsPage extends StatelessWidget {
           }
 
           return RefreshIndicator(
+            color: Colors.amber,
             onRefresh: () async {
-              context.read<LeadsBloc>().add(const FetchLeadsRequested(refresh: true));
+              context
+                  .read<LeadsBloc>()
+                  .add(const FetchLeadsRequested(refresh: true));
             },
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
@@ -89,20 +103,29 @@ class LeadsPage extends StatelessWidget {
   void _showExportOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Padding(
             padding: EdgeInsets.all(16.0),
-            child: Text('Export Intelligence', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            child: Text(
+              'Export Intelligence',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
           ),
           ListTile(
-            leading: const Icon(Icons.people, color: AppColors.primary),
+            leading: const Icon(Icons.people, color: Colors.amber),
             title: const Text('Export Leads (Excel)'),
             onTap: () {
               Navigator.pop(sheetContext);
-              _exportData(context, ApiConfig.exportLeadsEndpoint, 'leads_export');
+              _exportData(
+                context,
+                ApiConfig.exportLeadsEndpoint,
+                'leads_export',
+              );
             },
           ),
           const Divider(),
@@ -112,7 +135,11 @@ class LeadsPage extends StatelessWidget {
             subtitle: const Text('For complete database recovery'),
             onTap: () {
               Navigator.pop(sheetContext);
-              _exportData(context, ApiConfig.systemBackupEndpoint, 'dholera_full_backup.json');
+              _exportData(
+                context,
+                ApiConfig.systemBackupEndpoint,
+                'dholera_full_backup.json',
+              );
             },
           ),
           const Divider(),
@@ -130,22 +157,31 @@ class LeadsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _exportData(BuildContext context, String endpoint, String filename) async {
+  Future<void> _exportData(
+    BuildContext context,
+    String endpoint,
+    String filename,
+  ) async {
     try {
       final apiService = ApiService();
       final response = await apiService.downloadExport(endpoint);
-      
+
       if (response.statusCode == 200) {
         final directory = await getApplicationDocumentsDirectory();
-        final filePath = '${directory.path}/${filename}_${DateTime.now().millisecondsSinceEpoch}.${filename.endsWith('json') ? 'json' : 'xlsx'}';
+        final ext = filename.endsWith('json') ? 'json' : 'xlsx';
+        final filePath =
+            '${directory.path}/${filename}_${DateTime.now().millisecondsSinceEpoch}.$ext';
         final file = File(filePath);
         await file.writeAsBytes(response.bodyBytes);
-        
+
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Export ready: $filename')),
           );
-          await Share.shareXFiles([XFile(filePath)], text: 'Dholera Export: $filename');
+          await Share.shareXFiles(
+            [XFile(filePath)],
+            text: 'Dholera Export: $filename',
+          );
         }
       } else {
         throw Exception('Failed to download export');
@@ -169,11 +205,15 @@ class LeadsPage extends StatelessWidget {
 
       if (result != null) {
         final selectedFile = result.files.single;
-        
+
         if (selectedFile.path == null && selectedFile.bytes == null) {
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('The selected file could not be read. Please try again.')),
+              const SnackBar(
+                content: Text(
+                  'The selected file could not be read. Please try again.',
+                ),
+              ),
             );
           }
           return;
@@ -183,20 +223,24 @@ class LeadsPage extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Importing leads...')),
         );
-        
+
         final apiService = ApiService();
         final response = await apiService.importLeads(
           selectedFile.path ?? selectedFile.name,
           bytes: selectedFile.bytes,
           fileName: selectedFile.name,
         );
-        
+
         if (context.mounted) {
           if (response.containsKey('success') && response['success'] == true) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(response['message'] ?? 'Import successful')),
+              SnackBar(
+                content: Text(response['message'] ?? 'Import successful'),
+              ),
             );
-            context.read<LeadsBloc>().add(const FetchLeadsRequested(refresh: true));
+            context
+                .read<LeadsBloc>()
+                .add(const FetchLeadsRequested(refresh: true));
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(response['error'] ?? 'Import failed')),
@@ -220,10 +264,20 @@ class _LeadCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : AppColors.textPrimary;
+    final textSecondary = isDark ? Colors.grey[400]! : AppColors.textSecondary;
+    final prefs = lead.investorPreferences;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      color: isDark ? const Color(0xFF0F172A) : AppColors.surface,
       elevation: 2,
       child: InkWell(
         onTap: () => _showLeadDetails(context, lead),
@@ -236,24 +290,32 @@ class _LeadCard extends StatelessWidget {
               Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    backgroundColor: Colors.amber.withValues(alpha: 0.16),
                     child: Text(
                       lead.name.isNotEmpty ? lead.name[0].toUpperCase() : '?',
-                      style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.amber,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           lead.name,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary,
+                          ),
                         ),
                         Text(
-                          DateFormat('MMM dd, yyyy • hh:mm a').format(lead.createdAt),
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          DateFormat('MMM dd, yyyy • hh:mm a')
+                              .format(lead.createdAt),
+                          style: TextStyle(fontSize: 12, color: textSecondary),
                         ),
                       ],
                     ),
@@ -261,15 +323,56 @@ class _LeadCard extends StatelessWidget {
                   _StatusBadge(status: lead.status),
                 ],
               ),
-              const Divider(height: 32),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (lead.isAppUserSynced)
+                    _MetaPill(
+                      label: lead.userId != null
+                          ? 'APP USER #${lead.userId}'
+                          : 'APP SIGNUP',
+                      color: Colors.amber,
+                      icon: Icons.verified_user_rounded,
+                    ),
+                  if (lead.whatsappStatus != null &&
+                      lead.whatsappStatus!.isNotEmpty)
+                    _WhatsAppPill(
+                      status: lead.whatsappStatus!,
+                      sentCount: lead.whatsappSentCount,
+                    ),
+                  if (prefs != null && prefs['goal'] != null)
+                    _MetaPill(
+                      label: prefs['goal'].toString(),
+                      color: Colors.lightBlueAccent,
+                      icon: Icons.flag_outlined,
+                    ),
+                  if (prefs != null && prefs['budgetRange'] != null)
+                    _MetaPill(
+                      label: prefs['budgetRange'].toString(),
+                      color: Colors.tealAccent,
+                      icon: Icons.account_balance_wallet_outlined,
+                    ),
+                ],
+              ),
+              const Divider(height: 28),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _InfoItem(label: 'MOBILE', value: lead.phone),
-                  _InfoItem(label: 'SOURCE', value: lead.source),
+                  _InfoItem(
+                    label: 'MOBILE',
+                    value: lead.phone,
+                    valueColor: textPrimary,
+                  ),
+                  _InfoItem(
+                    label: 'SOURCE',
+                    value: lead.source,
+                    valueColor: textPrimary,
+                  ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(
@@ -280,7 +383,9 @@ class _LeadCard extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blue,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -288,15 +393,21 @@ class _LeadCard extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
-                         final msg = Uri.encodeComponent("Hello ${lead.name}, thank you for your interest in Dholera SIR.");
-                         launchUrl(Uri.parse("https://wa.me/91${lead.phone}?text=$msg"));
+                        final msg = Uri.encodeComponent(
+                          'Hello ${lead.name}, thank you for your interest in Dholera SIR.',
+                        );
+                        launchUrl(
+                          Uri.parse('https://wa.me/91${lead.phone}?text=$msg'),
+                        );
                       },
                       icon: const Icon(Icons.message, size: 18),
                       label: const Text('WHATSAPP'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -310,6 +421,7 @@ class _LeadCard extends StatelessWidget {
   }
 
   void _showLeadDetails(BuildContext context, Lead lead) {
+    final prefs = lead.investorPreferences;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -324,18 +436,25 @@ class _LeadCard extends StatelessWidget {
             return Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(40)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
               ),
               child: SingleChildScrollView(
                 controller: scrollController,
-                padding: const EdgeInsets.all(32),
+                padding: const EdgeInsets.all(28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Center(
-                      child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(2))),
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -343,114 +462,265 @@ class _LeadCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(lead.name, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-                              Text('DATABASE ID: ${lead.id}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 1)),
+                              Text(
+                                lead.name,
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.5,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              Text(
+                                'LEAD #${lead.id}${lead.userId != null ? ' • APP USER #${lead.userId}' : ''}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.grey,
+                                  letterSpacing: 1,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         if (lead.isPro)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.orange.withAlpha(20), borderRadius: BorderRadius.circular(12)),
-                            child: const Text('PRO', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.w900, fontSize: 10)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withAlpha(20),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              'PRO',
+                              style: TextStyle(
+                                color: Colors.orange,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 10,
+                              ),
+                            ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 32),
-                    
-                    _sectionHeader('Contact Information'),
-                    _detailItem(Icons.phone, 'Phone', lead.phone, color: Colors.green),
-                    
                     const SizedBox(height: 24),
+                    _sectionHeader('Contact Information'),
+                    _detailItem(
+                      Icons.phone,
+                      'Phone',
+                      lead.phone,
+                      color: Colors.green,
+                    ),
+                    if (lead.email != null && lead.email!.isNotEmpty)
+                      _detailItem(
+                        Icons.email_outlined,
+                        'Email',
+                        lead.email!,
+                        color: Colors.blue,
+                      ),
+                    if (prefs != null && prefs.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _sectionHeader('Investor Preferences'),
+                      if (prefs['goal'] != null)
+                        _detailItem(
+                          Icons.flag_outlined,
+                          'Investment Goal',
+                          prefs['goal'].toString(),
+                        ),
+                      if (prefs['budgetRange'] != null)
+                        _detailItem(
+                          Icons.account_balance_wallet_outlined,
+                          'Budget Tier',
+                          prefs['budgetRange'].toString(),
+                        ),
+                      if (prefs['preferredTp'] != null)
+                        _detailItem(
+                          Icons.map_outlined,
+                          'Preferred TP Zone',
+                          prefs['preferredTp'].toString(),
+                        ),
+                      if (prefs['horizon'] != null)
+                        _detailItem(
+                          Icons.schedule_outlined,
+                          'Horizon',
+                          prefs['horizon'].toString(),
+                        ),
+                    ],
+                    if (lead.whatsappStatus != null ||
+                        lead.whatsappSentCount > 0 ||
+                        lead.whatsappErrorMessage != null) ...[
+                      const SizedBox(height: 20),
+                      _sectionHeader('WhatsApp Delivery Status'),
+                      _detailItem(
+                        Icons.chat_outlined,
+                        'Delivery Status',
+                        '${(lead.whatsappStatus ?? 'pending').toUpperCase()} (${lead.whatsappSentCount} sent)',
+                        color: lead.whatsappStatus == 'failed'
+                            ? Colors.red
+                            : Colors.green,
+                      ),
+                      if (lead.whatsappErrorMessage != null &&
+                          lead.whatsappErrorMessage!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            lead.whatsappErrorMessage!,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 20),
                     _sectionHeader('Intelligence Data'),
                     Row(
                       children: [
-                        Expanded(child: _statBox('Active Time', '${(lead.timeSpent / 60).round()}m', Icons.timer)),
+                        Expanded(
+                          child: _statBox(
+                            'Active Time',
+                            '${(lead.timeSpent / 60).round()}m',
+                            Icons.timer,
+                          ),
+                        ),
                         const SizedBox(width: 12),
-                        Expanded(child: _statBox('Visits', lead.visitCount.toString(), Icons.repeat)),
+                        Expanded(
+                          child: _statBox(
+                            'Visits',
+                            lead.visitCount.toString(),
+                            Icons.repeat,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     _detailItem(Icons.source, 'Entry Source', lead.source),
-                    _detailItem(Icons.calendar_today, 'First Contact', DateFormat('dd MMM yyyy, hh:mm a').format(lead.createdAt)),
-                    
-                    const SizedBox(height: 24),
+                    _detailItem(
+                      Icons.calendar_today,
+                      'First Contact',
+                      DateFormat('dd MMM yyyy, hh:mm a')
+                          .format(lead.createdAt),
+                    ),
+                    const SizedBox(height: 20),
                     _sectionHeader('Technical Fingerprint'),
                     Container(
                       padding: const EdgeInsets.all(20),
                       width: double.infinity,
-                      decoration: BoxDecoration(color: Colors.blueGrey[900], borderRadius: BorderRadius.circular(20)),
+                      decoration: BoxDecoration(
+                        color: Colors.blueGrey[900],
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       child: Text(
                         lead.browserFingerprint ?? 'Not captured',
-                        style: const TextStyle(color: Colors.greenAccent, fontFamily: 'monospace', fontSize: 10),
+                        style: const TextStyle(
+                          color: Colors.greenAccent,
+                          fontFamily: 'monospace',
+                          fontSize: 10,
+                        ),
                       ),
                     ),
-                    
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     _sectionHeader('User Journey (Pages)'),
-                    if (lead.visitedPagesList != null && lead.visitedPagesList!.isNotEmpty)
-                      ...lead.visitedPagesList!.map((p) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: Colors.blueGrey[50], borderRadius: BorderRadius.circular(12)),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.description, size: 14, color: Colors.grey),
-                              const SizedBox(width: 12),
-                              Expanded(child: Text(p, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                            ],
+                    if (lead.visitedPagesList != null &&
+                        lead.visitedPagesList!.isNotEmpty)
+                      ...lead.visitedPagesList!.map(
+                        (p) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.blueGrey[50],
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.description,
+                                  size: 14,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    p,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ))
+                      )
                     else
-                      const Text('No page data recorded', style: TextStyle(color: Colors.grey, fontSize: 12, fontStyle: FontStyle.italic)),
-
-                    const SizedBox(height: 40),
+                      const Text(
+                        'No page data recorded',
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    const SizedBox(height: 32),
                     Row(
                       children: [
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('tel:${lead.phone}')),
+                            onPressed: () =>
+                                launchUrl(Uri.parse('tel:${lead.phone}')),
                             icon: const Icon(Icons.phone),
                             label: const Text('CALL'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('https://wa.me/91${lead.phone.replaceFirst('+', '')}')),
+                            onPressed: () => launchUrl(
+                              Uri.parse(
+                                'https://wa.me/91${lead.phone.replaceFirst('+', '')}',
+                              ),
+                            ),
                             icon: const Icon(Icons.message),
                             label: const Text('WHATSAPP'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
                         child: const Text('CLOSE DOSSIER'),
                       ),
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -463,47 +733,155 @@ class _LeadCard extends StatelessWidget {
 
   Widget _sectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16, left: 4),
-      child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2, color: Colors.grey)),
+      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      child: Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 2,
+          color: Colors.grey,
+        ),
+      ),
     );
   }
 
   Widget _statBox(String label, String value, IconData icon) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.blueGrey[50], borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: Colors.blueGrey[50],
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 16, color: Colors.orange),
           const SizedBox(height: 8),
-          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _detailItem(IconData icon, String label, String value, {Color? color}) {
+  Widget _detailItem(
+    IconData icon,
+    String label,
+    String value, {
+    Color? color,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: (color ?? Colors.orange).withAlpha(20), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: (color ?? Colors.orange).withAlpha(20),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(icon, size: 18, color: color ?? Colors.orange),
           ),
           const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final IconData icon;
+
+  const _MetaPill({
+    required this.label,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WhatsAppPill extends StatelessWidget {
+  final String status;
+  final int sentCount;
+
+  const _WhatsAppPill({required this.status, required this.sentCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = status.toLowerCase();
+    final Color color = normalized == 'failed'
+        ? Colors.redAccent
+        : (normalized == 'skipped' ? Colors.orangeAccent : Colors.green);
+    return _MetaPill(
+      label: 'WA ${status.toUpperCase()}${sentCount > 0 ? ' ($sentCount)' : ''}',
+      color: color,
+      icon: Icons.chat_bubble_outline_rounded,
     );
   }
 }
@@ -515,7 +893,7 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color color = Colors.orange;
-    if (status == 'Verified') color = Colors.green;
+    if (status == 'Verified' || status == 'Converted') color = Colors.green;
     if (status == 'Contacted') color = Colors.blue;
 
     return Container(
@@ -527,7 +905,11 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.toUpperCase(),
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
       ),
     );
   }
@@ -536,15 +918,35 @@ class _StatusBadge extends StatelessWidget {
 class _InfoItem extends StatelessWidget {
   final String label;
   final String value;
-  const _InfoItem({required this.label, required this.value});
+  final Color valueColor;
+
+  const _InfoItem({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: valueColor,
+          ),
+        ),
       ],
     );
   }

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../services/api_service.dart';
-import '../models/app_update.dart';
+import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
 import '../blocs/localization/localization_bloc.dart';
-import 'blog_editor_page.dart';
+import '../config/app_target.dart';
+import '../models/app_update.dart';
+import '../services/api_service.dart';
+import 'app_exclusive_news_page.dart';
 import 'update_detail_page.dart';
 
 class UpdatesPage extends StatefulWidget {
@@ -22,6 +24,11 @@ class _UpdatesPageState extends State<UpdatesPage> {
   List<AppUpdate> _updates = [];
   bool _isLoading = true;
   String? _error;
+
+  bool get _canEditUpdates =>
+      AppTargetConfig.isAdmin &&
+      context.read<AuthBloc>().state.role == AppRole.adminOwner &&
+      AppNavigation.blogEditorLauncher != null;
 
   @override
   void initState() {
@@ -38,10 +45,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
 
     try {
       final lang = context.read<LocalizationBloc>().state.locale.languageCode;
-      final isAdmin =
+      final isAdmin = AppTargetConfig.isAdmin &&
           context.read<AuthBloc>().state.role == AppRole.adminOwner;
-      // The public feed deliberately excludes drafts. Admins use the protected
-      // endpoint so drafts remain private but can be reopened and edited.
       final response = await _apiService.getUpdates(
         lang: lang,
         audience: 'app',
@@ -69,12 +74,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
     }
   }
 
-  void _navigateToEditor([AppUpdate? update]) async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => BlogEditorPage(update: update)),
-    );
-
+  Future<void> _navigateToEditor([AppUpdate? update]) async {
+    final launcher = AppNavigation.blogEditorLauncher;
+    if (launcher == null || !AppTargetConfig.isAdmin) return;
+    final result = await launcher(context, update: update);
     if (result == true) {
       await _fetchUpdates();
     }
@@ -82,19 +85,19 @@ class _UpdatesPageState extends State<UpdatesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.read<AuthBloc>().state.role == AppRole.adminOwner;
+    final isAdmin = _canEditUpdates;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF020617)
-          : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: Text(
-          'INTELLIGENCE',
+          isAdmin ? 'AI BLOGS & UPDATES' : 'INTELLIGENCE',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w900,
             letterSpacing: 2,
+            fontSize: 15,
           ),
         ),
         centerTitle: true,
@@ -102,6 +105,17 @@ class _UpdatesPageState extends State<UpdatesPage> {
         elevation: 0,
         foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
         actions: [
+          if (!isAdmin)
+            IconButton(
+              tooltip: 'App-Exclusive News',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AppExclusiveNewsPage(),
+                ),
+              ),
+              icon: const Icon(Icons.bolt_rounded, color: Color(0xFFFF7A00)),
+            ),
           IconButton(
             onPressed: _fetchUpdates,
             icon: const Icon(Icons.refresh_rounded),
@@ -111,27 +125,32 @@ class _UpdatesPageState extends State<UpdatesPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.orange))
           : _error != null
-          ? _buildErrorView()
-          : _updates.isEmpty
-          ? _buildEmptyView()
-          : RefreshIndicator(
-              color: Colors.orange,
-              onRefresh: _fetchUpdates,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(24),
-                itemCount: _updates.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 24),
-                itemBuilder: (context, index) {
-                  return _buildUpdateCard(_updates[index], isAdmin, isDark);
-                },
-              ),
-            ),
+              ? _buildErrorView()
+              : _updates.isEmpty
+                  ? _buildEmptyView()
+                  : RefreshIndicator(
+                      color: Colors.orange,
+                      onRefresh: _fetchUpdates,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(24),
+                        itemCount: _updates.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 24),
+                        itemBuilder: (context, index) {
+                          return _buildUpdateCard(
+                            _updates[index],
+                            isAdmin,
+                            isDark,
+                          );
+                        },
+                      ),
+                    ),
       floatingActionButton: isAdmin
           ? FloatingActionButton(
               onPressed: _navigateToEditor,
-              backgroundColor: Colors.orange,
-              child: const Icon(Icons.add, color: Colors.white),
+              backgroundColor: Colors.amber,
+              foregroundColor: const Color(0xFF0F172A),
+              child: const Icon(Icons.add),
             )
           : null,
     );
@@ -142,11 +161,12 @@ class _UpdatesPageState extends State<UpdatesPage> {
       onTap: isAdmin
           ? () => _navigateToEditor(update)
           : () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => UpdateDetailPage(update: update, isAdmin: false),
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      UpdateDetailPage(update: update, isAdmin: false),
+                ),
               ),
-            ),
       child: Container(
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -201,6 +221,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       ),
                       if (update.isExclusive)
                         Container(
+                          margin: const EdgeInsets.only(left: 8),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 4,
@@ -281,7 +302,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       child: OutlinedButton.icon(
                         onPressed: () => _navigateToEditor(update),
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: Text(update.published ? 'EDIT BLOG' : 'EDIT DRAFT'),
+                        label: Text(
+                          update.published ? 'EDIT BLOG' : 'EDIT DRAFT',
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.orange[800],
                           side: BorderSide(color: Colors.orange[300]!),

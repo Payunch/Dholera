@@ -1,30 +1,71 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:dholera_admin_flutter/apps/app_navigation.dart';
+import 'package:dholera_admin_flutter/config/app_target.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dholera_admin_flutter/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  tearDown(() {
+    AppTargetConfig.current = AppTarget.user;
+    AppNavigation.authHomeBuilder = null;
+    AppNavigation.authenticatedHomeBuilder = null;
+    AppNavigation.adminBusinessSettingsBuilder = null;
+    AppNavigation.blogEditorLauncher = null;
+    AppNavigation.notificationTapHandler = null;
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  group('AppTargetConfig isolation', () {
+    test('defaults to AppTarget.user with investor metadata', () {
+      AppTargetConfig.current = AppTarget.user;
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      expect(AppTargetConfig.isUser, isTrue);
+      expect(AppTargetConfig.isAdmin, isFalse);
+      expect(AppTargetConfig.appTitle, equals('Dholera Smart City'));
+      expect(AppTargetConfig.hydratedStorageSubdir, equals('hydrated_user'));
+      expect(AppTargetConfig.fcmTopic, equals('investors'));
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('switches cleanly to AppTarget.admin with isolated storage and topic', () {
+      AppTargetConfig.current = AppTarget.admin;
+
+      expect(AppTargetConfig.isUser, isFalse);
+      expect(AppTargetConfig.isAdmin, isTrue);
+      expect(AppTargetConfig.appTitle, equals('Dholera Admin Console'));
+      expect(AppTargetConfig.hydratedStorageSubdir, equals('hydrated_admin'));
+      expect(AppTargetConfig.fcmTopic, equals('admin_alerts'));
+    });
+  });
+
+  group('AppNavigation target routing hooks', () {
+    testWidgets('resetToAuth and resetToAuthenticatedHome route via registered builders',
+        (WidgetTester tester) async {
+      AppNavigation.authHomeBuilder = (_) => const Scaffold(body: Text('AuthTargetHome'));
+      AppNavigation.authenticatedHomeBuilder =
+          (_) => const Scaffold(body: Text('AuthenticatedTargetHome'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => AppNavigation.resetToAuth(context),
+                    child: const Text('GoAuth'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => AppNavigation.resetToAuthenticatedHome(context),
+                    child: const Text('GoHome'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('GoAuth'));
+      await tester.pumpAndSettle();
+      expect(find.text('AuthTargetHome'), findsOneWidget);
+    });
   });
 }

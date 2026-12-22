@@ -1,30 +1,30 @@
-import '../theme/board_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
-import '../blocs/auth/auth_state.dart';
 import '../blocs/localization/localization_bloc.dart';
 import '../blocs/localization/localization_event.dart';
 import '../blocs/localization/localization_state.dart';
 import '../blocs/theme/theme_bloc.dart';
 import '../blocs/theme/theme_event.dart';
 import '../blocs/theme/theme_state.dart';
+import '../services/api_service.dart';
 import '../services/app_update_service.dart';
-import 'admin/admin_bottom_nav_bar.dart';
-import 'login_page.dart';
-import 'plots_for_sale_page.dart';
-import 'investment_guide_page.dart';
-import 'government_schemes_page.dart';
-import 'smart_city_page.dart';
-import 'travel_lifestyle_page.dart';
-import 'portals_page.dart';
+import '../theme/board_theme.dart';
 import 'about_page.dart';
 import 'contact_page.dart';
+import 'government_schemes_page.dart';
+import 'investment_guide_page.dart';
+import 'plots_for_sale_page.dart';
+import 'portals_page.dart';
+import 'smart_city_page.dart';
+import 'travel_lifestyle_page.dart';
+import 'user/investor_onboarding_setup_page.dart';
 
 class InvestorProfilePage extends StatefulWidget {
   const InvestorProfilePage({super.key});
@@ -34,7 +34,12 @@ class InvestorProfilePage extends StatefulWidget {
 }
 
 class _InvestorProfilePageState extends State<InvestorProfilePage> {
-  String _currentVersion = '1.0.4+7';
+  final ApiService _apiService = ApiService();
+  String _currentVersion = '1.0.5+8';
+  Map<String, dynamic>? _preferences;
+  bool _onboardingCompleted = false;
+  bool _dpdpConsent = true;
+  bool _updatingConsent = false;
 
   @override
   void initState() {
@@ -46,6 +51,41 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
         });
       }
     }).catchError((_) {});
+    _loadInvestorProfileMeta();
+  }
+
+  Future<void> _loadInvestorProfileMeta() async {
+    final cached = await _apiService.getCachedOnboarding();
+    if (mounted && cached != null) {
+      _applyOnboardingData(cached);
+    }
+    final resp = await _apiService.getUserOnboarding();
+    if (mounted && resp['success'] == true) {
+      _applyOnboardingData(resp);
+    }
+    final meResp = await _apiService.getMe(role: 'userInvestor');
+    if (mounted && meResp['success'] == true) {
+      final user = meResp['user'] ?? meResp['data'];
+      if (user is Map && user['data_improvement_consent'] is bool) {
+        setState(() {
+          _dpdpConsent = user['data_improvement_consent'] as bool;
+        });
+      }
+    }
+  }
+
+  void _applyOnboardingData(Map<String, dynamic> data) {
+    final onboarding = data['onboarding'];
+    final prefs = data['preferences'] ??
+        (onboarding is Map ? onboarding['preferences'] : null) ??
+        data['investor_preferences'];
+    setState(() {
+      _onboardingCompleted =
+          onboarding is Map && onboarding['completedAt'] != null;
+      if (prefs is Map) {
+        _preferences = Map<String, dynamic>.from(prefs);
+      }
+    });
   }
 
   void _showLanguageSelector(BuildContext context) {
@@ -74,7 +114,9 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                       fontWeight: FontWeight.w900,
                       fontSize: 13,
                       letterSpacing: 1,
-                      color: isDark ? Colors.amber.shade300 : const Color(0xFFD97706),
+                      color: isDark
+                          ? Colors.amber.shade300
+                          : const Color(0xFFD97706),
                     ),
                   ),
                 ),
@@ -90,7 +132,13 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
     );
   }
 
-  Widget _buildLangTile(String nativeName, String engName, String code, String currentCode, LocalizationBloc loc) {
+  Widget _buildLangTile(
+    String nativeName,
+    String engName,
+    String code,
+    String currentCode,
+    LocalizationBloc loc,
+  ) {
     final isSelected = currentCode == code;
     return ListTile(
       leading: Icon(
@@ -112,8 +160,13 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
       builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Confirm Sign Out', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Text('Are you sure you want to sign out from your Dholera Platform session?'),
+          title: const Text(
+            'Confirm Sign Out',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: const Text(
+            'Are you sure you want to sign out from your Dholera Platform session?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -125,10 +178,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                 context.read<AuthBloc>().add(AuthLogoutRequested());
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginPage()),
-                    (route) => false,
-                  );
+                  AppNavigation.resetToAuth(context);
                 });
               },
               style: ElevatedButton.styleFrom(
@@ -136,6 +186,64 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                 foregroundColor: Colors.white,
               ),
               child: const Text('Sign Out'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _handleDeleteAccount() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        final labels = context.read<LocalizationBloc>().state;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(labels.translate('delete_account')),
+          content: Text(labels.translate('delete_account_warning')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(labels.translate('cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final authBloc = context.read<AuthBloc>();
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(dialogContext);
+                try {
+                  final apiResult = await _apiService.deleteUserAccount();
+                  if (apiResult['success'] != true) {
+                    throw Exception(
+                      apiResult['error'] ?? 'Failed to delete account.',
+                    );
+                  }
+                  navigator.pop();
+                  if (!mounted) return;
+                  authBloc.add(AuthLogoutRequested());
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    AppNavigation.resetToAuth(context);
+                  });
+                } catch (e) {
+                  navigator.pop();
+                  if (mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Failed to delete account: $e',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(labels.translate('delete_permanently')),
             ),
           ],
         );
@@ -157,7 +265,6 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
     final authState = context.watch<AuthBloc>().state;
     final userName = authState.userName ?? 'Investor';
     final userEmail = authState.userEmail ?? '';
-    final isAdmin = authState.role == AppRole.adminOwner;
 
     final initials = userName
         .trim()
@@ -169,7 +276,8 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
         .toUpperCase();
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         elevation: 0,
@@ -193,7 +301,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
@@ -206,7 +317,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
               children: [
                 CircleAvatar(
                   radius: 30,
-                  backgroundColor: isAdmin ? Colors.amber.shade700 : const Color(0xFFFF7A00),
+                  backgroundColor: const Color(0xFFFF7A00),
                   child: Text(
                     initials.isEmpty ? 'U' : initials,
                     style: const TextStyle(
@@ -226,7 +337,8 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w900,
                           fontSize: 18,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -244,20 +356,21 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         ),
                       const SizedBox(height: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: isAdmin
-                              ? Colors.amber.withValues(alpha: 0.15)
-                              : const Color(0xFFFF7A00).withValues(alpha: 0.12),
+                          color: const Color(0xFFFF7A00).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          isAdmin ? '🛡️ PLATFORM ADMINISTRATOR' : 'VERIFIED INVESTOR',
+                        child: const Text(
+                          'VERIFIED INVESTOR',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.8,
-                            color: isAdmin ? (isDark ? Colors.amber.shade300 : const Color(0xFFB45309)) : const Color(0xFFFF7A00),
+                            color: Color(0xFFFF7A00),
                           ),
                         ),
                       ),
@@ -268,86 +381,102 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
             ),
           ),
 
-          // 2. 1-Tap Admin Switcher Banner (ONLY shown if user is admin)
-          if (isAdmin) ...[
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.amber.shade400, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.amber.withValues(alpha: 0.2),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.amber, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ADMIN CONSOLE',
-                          style: TextStyle(
-                            color: Colors.amber,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Access leads, Gemini AI blogs, map uploader & releases.',
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const AdminBottomNavBar()),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber,
-                      foregroundColor: const Color(0xFF0F172A),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('OPEN', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_rounded, size: 14),
-                      ],
-                    ),
-                  ),
-                ],
+          const SizedBox(height: 22),
+
+          // 2. Investor Preferences & Onboarding Status Card
+          _buildSectionHeader('INVESTMENT PREFERENCES', isDark),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
               ),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _onboardingCompleted
+                          ? Icons.verified_rounded
+                          : Icons.tune_rounded,
+                      color: const Color(0xFFFF7A00),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _onboardingCompleted
+                            ? 'Tailored Investor Profile Active'
+                            : 'Complete Your Investor Profile',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => InvestorOnboardingSetupPage(
+                              isEditing: true,
+                              initialPreferences: _preferences,
+                            ),
+                          ),
+                        );
+                        if (saved == true) {
+                          await _loadInvestorProfileMeta();
+                        }
+                      },
+                      child: Text(
+                        _onboardingCompleted ? 'Edit' : 'Setup',
+                        style: const TextStyle(
+                          color: Color(0xFFFF7A00),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_preferences != null && _preferences!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_preferences!['goal'] != null)
+                        _prefChip(_preferences!['goal'].toString(), isDark),
+                      if (_preferences!['budgetRange'] != null)
+                        _prefChip(
+                          _preferences!['budgetRange'].toString(),
+                          isDark,
+                        ),
+                      if (_preferences!['preferredTp'] != null)
+                        _prefChip(
+                          _preferences!['preferredTp'].toString(),
+                          isDark,
+                        ),
+                      if (_preferences!['horizon'] != null)
+                        _prefChip(_preferences!['horizon'].toString(), isDark),
+                    ],
+                  ),
+                ] else
+                  Text(
+                    'Set your goal, budget tier, and preferred TP zone to receive relevant plot alerts.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    ),
+                  ),
+              ],
+            ),
+          ),
 
           const SizedBox(height: 24),
 
@@ -359,7 +488,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,7 +504,11 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         color: Colors.green.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.support_agent_rounded, color: Colors.green, size: 24),
+                      child: const Icon(
+                        Icons.support_agent_rounded,
+                        color: Colors.green,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -381,7 +517,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         children: [
                           Text(
                             'Naresh Gohel',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                           Text(
                             'Senior Dholera SIR Consultant & Land Desk',
@@ -397,16 +536,26 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () => _launchUrl('https://wa.me/918200448270?text=Hello%20Naresh%20bhai%2C%20I%20need%20expert%20consultation%20regarding%20Dholera%20SIR%20plots%20and%20TP%20schemes.'),
+                        onPressed: () => _launchUrl(
+                          'https://wa.me/918200448270?text=Hello%20Naresh%20bhai%2C%20I%20need%20expert%20consultation%20regarding%20Dholera%20SIR%20plots%20and%20TP%20schemes.',
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF25D366),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           elevation: 0,
                         ),
                         icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                        label: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        label: const Text(
+                          'WhatsApp',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -415,11 +564,23 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                         onPressed: () => _launchUrl('tel:+918200448270'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1),
+                          ),
                         ),
                         icon: const Icon(Icons.phone_outlined, size: 16),
-                        label: const Text('Call Desk', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        label: const Text(
+                          'Call Desk',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -429,12 +590,23 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   width: double.infinity,
                   child: TextButton.icon(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactPage()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ContactPage()),
+                      );
                     },
-                    icon: const Icon(Icons.calendar_month_outlined, size: 16, color: Color(0xFFFF7A00)),
+                    icon: const Icon(
+                      Icons.calendar_month_outlined,
+                      size: 16,
+                      color: Color(0xFFFF7A00),
+                    ),
                     label: const Text(
                       'Request Free On-Site Visit & Land Records Verification',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFFF7A00)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFFF7A00),
+                      ),
                     ),
                   ),
                 ),
@@ -444,15 +616,19 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
 
           const SizedBox(height: 24),
 
-          // 4. SIR Knowledge Base & Directories (Clean Secondary Nav)
+          // 4. SIR Knowledge Base & Directories
           _buildSectionHeader('SIR DIRECTORIES & REFERENCE GUIDES', isDark),
           const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          Material(
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 _buildDirectoryTile(
@@ -460,7 +636,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'Verified Plots & Land Catalog',
                   subtitle: 'RERA residential, commercial & industrial plots',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlotsForSalePage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PlotsForSalePage()),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -468,7 +647,12 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: '5-Step Investment Roadmap',
                   subtitle: 'TP Schemes, GDCR zoning & title clearance guide',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InvestmentGuidePage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const InvestmentGuidePage(),
+                    ),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -476,7 +660,12 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'Gujarat Semiconductor & IT Policies',
                   subtitle: '75% power/water subsidies & state incentives',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GovernmentSchemesPage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const GovernmentSchemesPage(),
+                    ),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -484,7 +673,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'Smart City Infrastructure (SCADA)',
                   subtitle: 'Subterranean utility ducts & 4400MW solar park',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SmartCityPage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SmartCityPage()),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -492,7 +684,12 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'Expressway & International Airport',
                   subtitle: 'NH-751 45-min commute & Navagam airport transit',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TravelLifestylePage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TravelLifestylePage(),
+                    ),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -500,7 +697,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'Official Govt Verification Portals',
                   subtitle: 'AnyRoR 7/12, Gujarat RERA, and GIDC links',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortalsPage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PortalsPage()),
+                  ),
                 ),
                 _buildDivider(isDark),
                 _buildDirectoryTile(
@@ -508,7 +708,10 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   title: 'About Dholera Platform',
                   subtitle: 'Our mission, data accuracy & founder credentials',
                   isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AboutPage()),
+                  ),
                 ),
               ],
             ),
@@ -516,32 +719,55 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
 
           const SizedBox(height: 24),
 
-          // 5. Preferences & Settings
-          _buildSectionHeader('APP PREFERENCES', isDark),
+          // 5. Preferences, Privacy & Account Actions
+          _buildSectionHeader('APP PREFERENCES & PRIVACY', isDark),
           const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          Material(
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.language_rounded, color: Color(0xFFFF7A00)),
-                  title: const Text('Language / ભાષા / भाषा', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  leading: const Icon(
+                    Icons.language_rounded,
+                    color: Color(0xFFFF7A00),
+                  ),
+                  title: const Text(
+                    'Language / ભાષા / भाषा',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       BlocBuilder<LocalizationBloc, LocalizationState>(
                         builder: (context, loc) {
                           final code = loc.locale.languageCode;
-                          final name = code == 'gu' ? 'ગુજરાતી' : (code == 'hi' ? 'हिन्दी' : 'English');
-                          return Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFFF7A00)));
+                          final name = code == 'gu'
+                              ? 'ગુજરાતી'
+                              : (code == 'hi' ? 'हिन्दी' : 'English');
+                          return Text(
+                            name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Color(0xFFFF7A00),
+                            ),
+                          );
                         },
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
+                      const Icon(
+                        Icons.arrow_forward_ios,
+                        size: 12,
+                        color: Colors.grey,
+                      ),
                     ],
                   ),
                   onTap: () => _showLanguageSelector(context),
@@ -549,38 +775,129 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                 _buildDivider(isDark),
                 BlocBuilder<ThemeBloc, ThemeState>(
                   builder: (context, themeState) {
-                    final isDarkMode = themeState.boardTheme == AppBoardTheme.blueBoard;
+                    final isDarkMode =
+                        themeState.boardTheme == AppBoardTheme.blueBoard;
                     return SwitchListTile(
                       secondary: Icon(
-                        isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                        isDarkMode
+                            ? Icons.dark_mode_outlined
+                            : Icons.light_mode_outlined,
                         color: const Color(0xFFFF7A00),
                       ),
-                      title: const Text('Dark Theme', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      title: const Text(
+                        'Dark Theme',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
                       value: isDarkMode,
                       activeThumbColor: const Color(0xFFFF7A00),
                       onChanged: (val) {
                         context.read<ThemeBloc>().add(
-                          ThemeChanged(val ? AppBoardTheme.blueBoard : AppBoardTheme.standard),
-                        );
+                              ThemeChanged(
+                                val
+                                    ? AppBoardTheme.blueBoard
+                                    : AppBoardTheme.standard,
+                              ),
+                            );
                       },
                     );
                   },
                 ),
                 _buildDivider(isDark),
+                SwitchListTile(
+                  secondary: const Icon(
+                    Icons.privacy_tip_outlined,
+                    color: Color(0xFFFF7A00),
+                  ),
+                  title: const Text(
+                    'DPDP Personalization Consent',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Allow tailored TP & market alerts',
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                  ),
+                  value: _dpdpConsent,
+                  activeThumbColor: const Color(0xFFFF7A00),
+                  onChanged: _updatingConsent
+                      ? null
+                      : (val) async {
+                          setState(() {
+                            _dpdpConsent = val;
+                            _updatingConsent = true;
+                          });
+                          final res = await _apiService.updateUserConsent(val);
+                          if (mounted) {
+                            setState(() => _updatingConsent = false);
+                            if (res['success'] != true) {
+                              setState(() => _dpdpConsent = !val);
+                            }
+                          }
+                        },
+                ),
+                _buildDivider(isDark),
                 ListTile(
-                  leading: const Icon(Icons.system_update_rounded, color: Color(0xFFFF7A00)),
-                  title: const Text('App Updates', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text('Installed Build: v$_currentVersion', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
+                  leading: const Icon(
+                    Icons.system_update_rounded,
+                    color: Color(0xFFFF7A00),
+                  ),
+                  title: const Text(
+                    'App Updates',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    'Installed Build: v$_currentVersion',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                  ),
+                  trailing: const Icon(
+                    Icons.arrow_forward_ios,
+                    size: 12,
+                    color: Colors.grey,
+                  ),
                   onTap: () {
-                    AppUpdateService().checkForUpdates(context, silent: false, forcePrompt: true);
+                    AppUpdateService().checkForUpdates(
+                      context,
+                      silent: false,
+                      forcePrompt: true,
+                    );
                   },
                 ),
                 _buildDivider(isDark),
                 ListTile(
-                  leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-                  title: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.redAccent)),
+                  leading: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'Sign Out',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: Colors.redAccent,
+                    ),
+                  ),
                   onTap: _handleLogout,
+                ),
+                _buildDivider(isDark),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_forever_rounded,
+                    color: Colors.red,
+                  ),
+                  title: const Text(
+                    'Delete Account',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: Colors.red,
+                    ),
+                  ),
+                  onTap: _handleDeleteAccount,
                 ),
               ],
             ),
@@ -590,11 +907,32 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
           Center(
             child: Text(
               'Dholera SIR Growth Platform • v$_currentVersion',
-              style: TextStyle(fontSize: 11.5, color: isDark ? Colors.grey[600] : Colors.grey[400]),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? Colors.grey[600] : Colors.grey[400],
+              ),
             ),
           ),
           const SizedBox(height: 20),
         ],
+      ),
+    );
+  }
+
+  Widget _prefChip(String text, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFF7A00).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: isDark ? Colors.amber.shade200 : const Color(0xFFC2410C),
+        ),
       ),
     );
   }
@@ -628,10 +966,23 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
           color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, size: 20, color: isDark ? Colors.amber.shade300 : const Color(0xFFD97706)),
+        child: Icon(
+          icon,
+          size: 20,
+          color: isDark ? Colors.amber.shade300 : const Color(0xFFD97706),
+        ),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-      subtitle: Text(subtitle, style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : Colors.grey[600])),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          fontSize: 11,
+          color: isDark ? Colors.grey[400] : Colors.grey[600],
+        ),
+      ),
       trailing: const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
       onTap: onTap,
     );

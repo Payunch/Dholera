@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../apps/app_navigation.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
 import '../blocs/auth/auth_state.dart';
@@ -11,10 +12,10 @@ import '../blocs/localization/localization_state.dart';
 import '../blocs/theme/theme_bloc.dart';
 import '../blocs/theme/theme_event.dart';
 import '../blocs/theme/theme_state.dart';
+import '../config/app_target.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
 import '../theme/board_theme.dart';
-import 'login_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -25,13 +26,15 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final ApiService _apiService = ApiService();
-  String _currentVersion = '1.0.3+6';
+  String _currentVersion = '1.0.5+8';
   bool _isCheckingUpdate = false;
 
   @override
   void initState() {
     super.initState();
-    _apiService.trackActivity('Settings Page');
+    if (AppTargetConfig.isUser) {
+      _apiService.trackActivity('Settings Page');
+    }
     PackageInfo.fromPlatform().then((info) {
       if (mounted) {
         setState(() {
@@ -60,10 +63,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 context.read<AuthBloc>().add(AuthLogoutRequested());
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginPage()),
-                    (route) => false,
-                  );
+                  AppNavigation.resetToAuth(context);
                 });
               },
               style: ElevatedButton.styleFrom(
@@ -99,25 +99,24 @@ class _SettingsPageState extends State<SettingsPage> {
                 try {
                   final token = await _apiService.getAuthToken();
                   if (token == null || token.isEmpty) {
-                    throw Exception('Your session has expired. Please sign in again.');
+                    throw Exception(
+                      'Your session has expired. Please sign in again.',
+                    );
                   }
                   final apiResult = await _apiService.deleteUserAccount();
                   if (apiResult['success'] != true) {
-                    throw Exception(apiResult['error'] ?? 'Failed to delete account.');
+                    throw Exception(
+                      apiResult['error'] ?? 'Failed to delete account.',
+                    );
                   }
 
                   navigator.pop();
                   if (!mounted) return;
-                  if (mounted) {
-                    authBloc.add(AuthLogoutRequested());
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      navigator.pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const LoginPage()),
-                        (route) => false,
-                      );
-                    });
-                  }
+                  authBloc.add(AuthLogoutRequested());
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    AppNavigation.resetToAuth(context);
+                  });
                 } catch (_) {
                   navigator.pop();
                   if (mounted) {
@@ -146,7 +145,8 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthBloc>().state;
-    final isAdmin = authState.status == AuthStatus.authenticated &&
+    final isAdmin = AppTargetConfig.isAdmin &&
+        authState.status == AuthStatus.authenticated &&
         authState.role == AppRole.adminOwner;
 
     return BlocBuilder<LocalizationBloc, LocalizationState>(
@@ -154,7 +154,9 @@ class _SettingsPageState extends State<SettingsPage> {
         return Scaffold(
           appBar: AppBar(
             title: Text(
-              localState.translate('settings_title'),
+              isAdmin
+                  ? 'OPERATIONS SETTINGS'
+                  : localState.translate('settings_title'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             elevation: 0,
@@ -165,7 +167,12 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildAccountCard(context, localState, authState),
+                _buildAccountCard(
+                  context,
+                  localState,
+                  authState,
+                  isAdmin: isAdmin,
+                ),
                 const SizedBox(height: 24),
                 _buildSectionHeader(localState.translate('app_preferences')),
                 const SizedBox(height: 16),
@@ -175,7 +182,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 const SizedBox(height: 12),
                 _buildUpdateTile(context, localState),
                 const SizedBox(height: 32),
-                if (isAdmin) ...[
+                if (isAdmin &&
+                    AppNavigation.adminBusinessSettingsBuilder != null) ...[
                   _buildSectionHeader(localState.translate('admin_controls')),
                   const SizedBox(height: 16),
                   _buildAdminTile(
@@ -185,7 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const AdminBusinessSettingsPage(),
+                        builder: AppNavigation.adminBusinessSettingsBuilder!,
                       ),
                     ),
                   ),
@@ -214,9 +222,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildAccountCard(
     BuildContext context,
     LocalizationState labels,
-    AuthState authState,
-  ) {
-    final userName = authState.userName ?? 'User';
+    AuthState authState, {
+    required bool isAdmin,
+  }) {
+    final userName = authState.userName ?? (isAdmin ? 'Admin' : 'Investor');
     final userEmail = authState.userEmail ?? '';
     final initials = userName
         .trim()
@@ -245,7 +254,8 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: const Color(0xFFFF7A00),
+                backgroundColor:
+                    isAdmin ? Colors.amber.shade700 : const Color(0xFFFF7A00),
                 child: Text(
                   initials.isEmpty ? 'U' : initials,
                   style: const TextStyle(
@@ -271,7 +281,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      userEmail.isEmpty ? labels.translate('settings_title') : userEmail,
+                      userEmail.isEmpty
+                          ? (isAdmin
+                              ? 'Administrator Console'
+                              : labels.translate('settings_title'))
+                          : userEmail,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -302,22 +316,24 @@ class _SettingsPageState extends State<SettingsPage> {
                   label: Text(labels.translate('sign_out')),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _handleDeleteAccount,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              if (!isAdmin) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _handleDeleteAccount,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
+                    icon: const Icon(Icons.person_remove_rounded, size: 18),
+                    label: Text(labels.translate('delete_account')),
                   ),
-                  icon: const Icon(Icons.person_remove_rounded, size: 18),
-                  label: Text(labels.translate('delete_account')),
                 ),
-              ),
+              ],
             ],
           ),
         ],
@@ -335,7 +351,8 @@ class _SettingsPageState extends State<SettingsPage> {
           Icons.dark_mode_outlined,
           trailing: Switch(
             value: isDark,
-            activeThumbColor: Colors.orange,
+            activeThumbColor:
+                AppTargetConfig.isAdmin ? Colors.amber : Colors.orange,
             onChanged: (val) {
               context.read<ThemeBloc>().add(
                     ThemeChanged(
@@ -382,12 +399,15 @@ class _SettingsPageState extends State<SettingsPage> {
     IconData icon, {
     Widget? trailing,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: isDark ? const Color(0xFF0F172A) : Colors.grey[50],
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[100]!),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E293B) : Colors.grey[200]!,
+        ),
       ),
       child: Row(
         children: [
@@ -476,108 +496,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 color: Colors.grey,
               ),
       ),
-    );
-  }
-}
-
-class AdminBusinessSettingsPage extends StatefulWidget {
-  const AdminBusinessSettingsPage({super.key});
-
-  @override
-  State<AdminBusinessSettingsPage> createState() =>
-      _AdminBusinessSettingsPageState();
-}
-
-class _AdminBusinessSettingsPageState extends State<AdminBusinessSettingsPage> {
-  final ApiService _apiService = ApiService();
-  Map<String, dynamic> _settings = {};
-  bool _isLoading = true;
-  final Map<String, TextEditingController> _controllers = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchSettings();
-  }
-
-  Future<void> _fetchSettings() async {
-    setState(() {
-      _isLoading = true;
-    });
-    try {
-      final response = await _apiService.getSettings();
-      if (response['success'] == true) {
-        setState(() {
-          _settings = response['settings'] ?? {};
-          _controllers.forEach((_, c) => c.dispose());
-          _controllers.clear();
-          _settings.forEach(
-            (k, v) => _controllers[k] = TextEditingController(text: v.toString()),
-          );
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _saveSettings() async {
-    final Map<String, dynamic> updates = {};
-    _controllers.forEach((k, c) => updates[k] = c.text);
-    setState(() => _isLoading = true);
-    try {
-      final res = await _apiService.updateSettings(updates);
-      if (res['success'] == true) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Saved successfully')),
-          );
-        }
-        await _fetchSettings();
-      }
-    } catch (_) {}
-    setState(() => _isLoading = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('BUSINESS SETTINGS')),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                ..._controllers.keys.map(
-                  (k) => Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: TextField(
-                      controller: _controllers[k],
-                      decoration: InputDecoration(
-                        labelText: k.toUpperCase(),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: _saveSettings,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    padding: const EdgeInsets.all(20),
-                  ),
-                  child: const Text('SAVE SETTINGS'),
-                ),
-              ],
-            ),
     );
   }
 }

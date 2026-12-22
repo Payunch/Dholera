@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
+import '../../config/app_target.dart';
 import '../../services/api_service.dart';
+import '../../services/notification_service.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
@@ -8,6 +11,21 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
 
   AuthBloc() : super(const AuthState()) {
     on<AuthLoginRequested>((event, emit) async {
+      final expectedRole = AppTargetConfig.isAdmin
+          ? AppRole.adminOwner
+          : AppRole.userInvestor;
+
+      if (event.role != expectedRole) {
+        await _api.clearAuthToken();
+        emit(
+          const AuthState(
+            status: AuthStatus.unauthenticated,
+            role: AppRole.unknown,
+          ),
+        );
+        return;
+      }
+
       await _api.setAuthToken(event.token);
       await _api.saveUserInfo(
         name: event.userName,
@@ -23,12 +41,17 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
           role: event.role,
         ),
       );
+
+      if (AppTargetConfig.isAdmin) {
+        unawaited(NotificationService().syncAdminTopicSubscription(true));
+      }
+      unawaited(NotificationService().syncTokenWithBackend());
     });
 
     on<AuthLogoutRequested>((event, emit) async {
-      // Revoke the server-side mobile refresh token before clearing local
-      // credentials. Without this, a logged-out device can still refresh an
-      // old session until the refresh token expires.
+      if (AppTargetConfig.isAdmin) {
+        await NotificationService().syncAdminTopicSubscription(false);
+      }
       await _api.logout();
       await _api.clearAuthToken();
       emit(
@@ -40,6 +63,10 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
     });
 
     on<AuthCheckRequested>((event, emit) async {
+      final expectedRole = AppTargetConfig.isAdmin
+          ? AppRole.adminOwner
+          : AppRole.userInvestor;
+
       String? token = state.token;
       if (token == null || token.isEmpty) {
         token = await _api.getAuthToken();
@@ -56,72 +83,12 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
       }
 
       final userInfo = await _api.getUserInfo();
-      final savedName = userInfo['name'] ?? state.userName ?? 'User';
-      final savedEmail = userInfo['email'] ?? state.userEmail;
       final savedRoleStr = userInfo['role'] ?? state.role.name;
-      final fallbackRole = savedRoleStr == AppRole.adminOwner.name
-          ? AppRole.adminOwner
-          : AppRole.userInvestor;
 
-      // Restore the last known session immediately so the app stays open on
-      // relaunch even if the backend validation takes a moment.
-      emit(
-        state.copyWith(
-          status: AuthStatus.authenticated,
-          token: token,
-          userName: savedName,
-          userEmail: savedEmail,
-          role: fallbackRole,
-        ),
-      );
-
-      final candidates = <AppRole>[
-        if (savedRoleStr == AppRole.adminOwner.name) AppRole.adminOwner,
-        if (savedRoleStr == AppRole.userInvestor.name) AppRole.userInvestor,
-        if (savedRoleStr != AppRole.adminOwner.name &&
-            savedRoleStr != AppRole.userInvestor.name)
-          AppRole.userInvestor,
-        if (savedRoleStr != AppRole.adminOwner.name) AppRole.adminOwner,
-      ];
-
-      Map<String, dynamic>? successResult;
-      AppRole? resolvedRole;
-      bool sawExplicitAuthFailure = false;
-
-      for (final candidate in candidates) {
-        final meResult = await _api.getMe(role: candidate.name);
-        if (meResult['success'] == true) {
-          successResult = meResult;
-          resolvedRole = candidate;
-          break;
-        }
-
-        final errorText = meResult['error']?.toString() ?? '';
-        if (errorText.contains('401') ||
-            errorText.contains('Unauthorized') ||
-            errorText.contains('expired')) {
-          sawExplicitAuthFailure = true;
-        }
-      }
-
-      if (successResult != null && resolvedRole != null) {
-        final userData = successResult['user'] ?? successResult['data'] ?? {};
-        final name =
-            userData['name']?.toString() ??
-            userData['username']?.toString() ??
-            savedName;
-        final email = userData['email']?.toString() ?? savedEmail;
-        emit(
-          state.copyWith(
-            status: AuthStatus.authenticated,
-            token: token,
-            userName: name,
-            userEmail: email,
-            role: resolvedRole,
-          ),
-        );
-      } else if (sawExplicitAuthFailure) {
-        // Token explicitly expired or invalidated by server.
+      // Reject cross-target cached sessions strictly.
+      if (savedRoleStr != expectedRole.name &&
+          savedRoleStr != AppRole.unknown.name &&
+          savedRoleStr.isNotEmpty) {
         await _api.clearAuthToken();
         emit(
           const AuthState(
@@ -129,24 +96,102 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
             role: AppRole.unknown,
           ),
         );
-      } else {
-        // Network offline, endpoint mismatch, or a temporary backend error.
-        // Keep the last known session so reopening the app does not force login.
+        return;
+      }
+
+      final savedName = userInfo['name'] ??
+          state.userName ??
+          (AppTargetConfig.isAdmin ? 'Admin' : 'Investor');
+      final savedEmail = userInfo['email'] ?? state.userEmail;
+
+      // Restore the last known session immediately while verifying against backend.
+      emit(
+        state.copyWith(
+          status: AuthStatus.authenticated,
+          token: token,
+          userName: savedName,
+          userEmail: savedEmail,
+          role: expectedRole,
+        ),
+      );
+
+      final meResult = await _api.getMe(role: expectedRole.name);
+      if (meResult['success'] == true) {
+        final userData = meResult['user'] ?? meResult['data'] ?? {};
+        final name = userData['name']?.toString() ??
+            userData['username']?.toString() ??
+            savedName;
+        final email = userData['email']?.toString() ?? savedEmail;
+
+        await _api.saveUserInfo(
+          name: name,
+          role: expectedRole.name,
+          email: email,
+        );
+
         emit(
           state.copyWith(
             status: AuthStatus.authenticated,
             token: token,
-            userName: savedName,
-            userEmail: savedEmail,
-            role: fallbackRole,
+            userName: name,
+            userEmail: email,
+            role: expectedRole,
           ),
         );
+
+        if (AppTargetConfig.isAdmin) {
+          unawaited(NotificationService().syncAdminTopicSubscription(true));
+        }
+        unawaited(NotificationService().syncTokenWithBackend());
+      } else {
+        final errorText = meResult['error']?.toString() ?? '';
+        final sawExplicitAuthFailure = errorText.contains('401') ||
+            errorText.contains('403') ||
+            errorText.contains('Unauthorized') ||
+            errorText.contains('expired');
+
+        if (sawExplicitAuthFailure) {
+          if (AppTargetConfig.isAdmin) {
+            await NotificationService().syncAdminTopicSubscription(false);
+          }
+          await _api.clearAuthToken();
+          emit(
+            const AuthState(
+              status: AuthStatus.unauthenticated,
+              role: AppRole.unknown,
+            ),
+          );
+        } else {
+          // Temporary offline/network issue: retain expected role session only.
+          emit(
+            state.copyWith(
+              status: AuthStatus.authenticated,
+              token: token,
+              userName: savedName,
+              userEmail: savedEmail,
+              role: expectedRole,
+            ),
+          );
+        }
       }
     });
   }
 
   @override
-  AuthState? fromJson(Map<String, dynamic> json) => AuthState.fromJson(json);
+  AuthState? fromJson(Map<String, dynamic> json) {
+    final restored = AuthState.fromJson(json);
+    final expectedRole = AppTargetConfig.isAdmin
+        ? AppRole.adminOwner
+        : AppRole.userInvestor;
+    if (restored.status == AuthStatus.authenticated &&
+        restored.role != expectedRole) {
+      return const AuthState(
+        status: AuthStatus.unauthenticated,
+        role: AppRole.unknown,
+      );
+    }
+    return restored;
+  }
 
   @override
   Map<String, dynamic>? toJson(AuthState state) => state.toJson();

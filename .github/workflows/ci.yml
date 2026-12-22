@@ -27,14 +27,26 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze
+        run: flutter analyze --no-pub
+
       - name: Run tests
         run: flutter test
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build User release APK
+        run: flutter build apk --release --flavor userProd -t lib/main_user.dart
 
-      - name: Upload APK artifact
+      - name: Build Admin release APK
+        run: flutter build apk --release --flavor adminProd -t lib/main_admin.dart
+
+      - name: Upload User APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dholera-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: dholera-user-release-apk
+          path: build/app/outputs/flutter-apk/*userProd*.apk
+
+      - name: Upload Admin APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dholera-admin-release-apk
+          path: build/app/outputs/flutter-apk/*adminProd*.apk

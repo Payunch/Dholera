@@ -1,30 +1,29 @@
-// API Configuration for Dholera Admin API
-//
-// Update this based on your deployment environment:
-// - Development: https://your-api-server.com/api
-// - Production: https://your-api-server.com/api
+// API Configuration for Dholera Platform (User & Admin Standalone Apps)
 
 class ApiConfig {
-  // --- CONFIGURATION ---
-  // Set this to true to use your local machine's IP (for mobile testing)
-  // Set to false to use the production URL
-  static const bool useLocalBackend = false;
+  static const bool useLocalBackend =
+      bool.fromEnvironment('USE_LOCAL_BACKEND', defaultValue: false);
 
-  // Replace with your computer's local IP address (e.g., 192.168.1.5)
-  // You can find this by running 'ipconfig' in your terminal
-  static const String localIp = '10.0.2.2';
+  static const String localIp =
+      String.fromEnvironment('LOCAL_BACKEND_IP', defaultValue: '10.0.2.2');
 
-  // Your production backend URL (Railway or Render)
-  static const String productionUrl = 'https://api.dholeraplatform.com/api';
+  static const String productionUrl =
+      'https://api.dholeraplatform.com/api';
+
+  static const String _overrideBaseUrl =
+      String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
   // Admin WhatsApp Number for contact
   static const String adminWhatsApp = '918200448270';
 
-  static String get apiBaseUrl =>
-      useLocalBackend ? 'http://$localIp:3001/api' : productionUrl;
-  // ---------------------
+  static String get apiBaseUrl {
+    if (_overrideBaseUrl.isNotEmpty) {
+      return _overrideBaseUrl;
+    }
+    return useLocalBackend ? 'http://$localIp:3001/api' : productionUrl;
+  }
 
-  // API Endpoints
+  // Admin Auth Endpoints
   static String get loginEndpoint => '$apiBaseUrl/auth/mobile-login';
   static String get mobileRefreshEndpoint => '$apiBaseUrl/auth/mobile-refresh';
   static String get mobileLogoutEndpoint => '$apiBaseUrl/auth/mobile-logout';
@@ -49,7 +48,7 @@ class ApiConfig {
   static String get systemBackupEndpoint => '$apiBaseUrl/leads/system/backup';
   static String get systemRestoreEndpoint => '$apiBaseUrl/leads/system/restore';
 
-  // New User Auth flow
+  // User Auth & Onboarding endpoints
   static String get registerRequestEndpoint =>
       '$apiBaseUrl/leads/register-request';
   static String get verifyRegistrationOtpEndpoint =>
@@ -60,6 +59,9 @@ class ApiConfig {
   static String get userSignupEndpoint => '$apiBaseUrl/user-auth/signup';
   static String get userLoginEndpoint => '$apiBaseUrl/user-auth/login';
   static String get userMeEndpoint => '$apiBaseUrl/user-auth/me';
+  static String get userOnboardingEndpoint =>
+      '$apiBaseUrl/user-auth/onboarding';
+  static String get userConsentEndpoint => '$apiBaseUrl/user-auth/consent';
   static String get forgotPasswordEndpoint =>
       '$apiBaseUrl/user-auth/forgot-password';
   static String get resetPasswordEndpoint =>
@@ -80,8 +82,9 @@ class ApiConfig {
   static String get settingsEndpoint => '$apiBaseUrl/settings';
   static String get appInfoEndpoint => '$apiBaseUrl/settings/app-info';
 
-  // Preferences endpoints
+  // Preferences & FCM endpoints
   static String get preferencesEndpoint => '$apiBaseUrl/preferences';
+  static String get fcmTokenEndpoint => '$apiBaseUrl/preferences/fcm-token';
   static String get translationsEndpoint =>
       '$apiBaseUrl/preferences/translations';
 }

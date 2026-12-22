@@ -1,27 +1,28 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import '../models/auth_provider.dart';
-import '../models/app_update.dart';
-import '../services/api_service.dart';
-import '../config/assets.dart';
-import '../theme/app_colors.dart';
-import 'leads_page.dart';
-import 'updates_page.dart';
-import 'pdf_manager_page.dart';
-import 'analytics_overview_page.dart';
-import 'approvals_page.dart';
-import 'database_explorer_page.dart';
-import '../widgets/ad_banner.dart';
-import 'admin/project_manager_page.dart';
-import 'admin/tp_map_manager_page.dart';
-
+import '../apps/app_navigation.dart';
+import '../blocs/auth/auth_bloc.dart';
+import '../blocs/auth/auth_event.dart';
+import '../blocs/auth/auth_state.dart';
 import '../blocs/leads/leads_bloc.dart';
 import '../blocs/leads/leads_event.dart';
 import '../blocs/localization/localization_bloc.dart';
+import '../config/assets.dart';
+import '../models/app_update.dart';
 import '../models/lead.dart';
+import '../services/api_service.dart';
 import '../services/notification_service.dart';
+import '../theme/app_colors.dart';
+import 'admin/project_manager_page.dart';
+import 'admin/tp_map_manager_page.dart';
+import 'analytics_overview_page.dart';
+import 'approvals_page.dart';
+import 'database_explorer_page.dart';
+import 'leads_page.dart';
+import 'pdf_manager_page.dart';
+import 'updates_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -39,7 +40,6 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _isLoadingUpdates = false;
   DateTimeRange? _selectedDateRange;
 
-  // Notification / Approvals state
   int _pendingApprovalsCount = 0;
   Timer? _notificationTimer;
 
@@ -63,52 +63,51 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _setupNotificationListener() {
     _notificationSubscription = NotificationService.dataStream.listen((data) {
-      if (mounted) {
-        final notificationType = data['type']?.toString();
-        if (notificationType == 'insight') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'New update published: ${data['title'] ?? 'Latest insight'}',
-              ),
-              backgroundColor: Colors.orange,
-              action: SnackBarAction(
-                label: 'OPEN',
-                textColor: Colors.white,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const UpdatesPage()),
-                ),
+      if (!mounted) return;
+      final notificationType = data['type']?.toString();
+      if (notificationType == 'insight') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'New update published: ${data['title'] ?? 'Latest insight'}',
+            ),
+            backgroundColor: Colors.amber.shade800,
+            action: SnackBarAction(
+              label: 'OPEN',
+              textColor: Colors.white,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const UpdatesPage()),
               ),
             ),
-          );
-          _loadLatestUpdates();
-          return;
-        }
-
-        if (notificationType != null &&
-            notificationType != 'lead' &&
-            data['lead_id'] == null) {
-          return;
-        }
-
-        final lead = Lead(
-          id: int.tryParse(data['lead_id']?.toString() ?? '0') ?? 0,
-          name: data['name'] ?? 'New Lead',
-          phone: data['phone'] ?? '',
-          source: data['source'] ?? 'Push',
-          timeSpent: 0,
-          status: 'New',
-          verified: true,
-          returningVisitor: false,
-          visitCount: 1,
-          isRegistered: false,
-          isRead: false,
-          createdAt:
-              DateTime.tryParse(data['createdAt'] ?? '') ?? DateTime.now(),
+          ),
         );
-        context.read<LeadsBloc>().add(LeadAddedManually(lead));
+        _loadLatestUpdates();
+        return;
       }
+
+      if (notificationType != null &&
+          !notificationType.startsWith('lead') &&
+          data['lead_id'] == null) {
+        return;
+      }
+
+      final lead = Lead(
+        id: int.tryParse(data['lead_id']?.toString() ?? '0') ?? 0,
+        name: data['name'] ?? 'New Lead',
+        phone: data['phone'] ?? '',
+        source: data['source'] ?? 'Push',
+        timeSpent: 0,
+        status: 'New',
+        verified: true,
+        returningVisitor: false,
+        visitCount: 1,
+        isRegistered: false,
+        isRead: false,
+        createdAt:
+            DateTime.tryParse(data['createdAt'] ?? '') ?? DateTime.now(),
+      );
+      context.read<LeadsBloc>().add(LeadAddedManually(lead));
     });
   }
 
@@ -121,8 +120,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _startNotificationPolling() async {
     await _checkPendingApprovals();
-    // Poll every 30 seconds
-    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _checkPendingApprovals();
     });
   }
@@ -132,23 +130,20 @@ class _DashboardPageState extends State<DashboardPage> {
       final result = await _apiService.getPendingCount();
       if (result['success'] == true) {
         final newCount = result['count'] ?? 0;
-
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
         if (newCount > _pendingApprovalsCount) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: const Text(
-                '🔔 NEW PAYMENT: A user is awaiting approval!',
+                'NEW PAYMENT: A user is awaiting approval.',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              backgroundColor: AppColors.primary,
+              backgroundColor: const Color(0xFF0F172A),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: 'VIEW',
-                textColor: Colors.white,
+                textColor: Colors.amber,
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ApprovalsPage()),
@@ -162,15 +157,11 @@ class _DashboardPageState extends State<DashboardPage> {
           setState(() => _pendingApprovalsCount = newCount);
         }
       }
-    } catch (e) {
-      // Silent error for polling
-    }
+    } catch (_) {}
   }
 
   Future<void> _loadAnalytics() async {
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     setState(() => _isLoadingAnalytics = true);
     try {
       final result = _selectedDateRange == null
@@ -180,11 +171,10 @@ class _DashboardPageState extends State<DashboardPage> {
               _selectedDateRange!.end,
             );
 
-      if (result['success'] == true) {
+      if (mounted && result['success'] == true) {
         setState(() => _analytics = result['analytics']);
       }
-    } catch (e) {
-      // Handle silently
+    } catch (_) {
     } finally {
       if (mounted) {
         setState(() => _isLoadingAnalytics = false);
@@ -193,22 +183,19 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _loadLatestUpdates() async {
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     setState(() => _isLoadingUpdates = true);
     try {
       final lang = context.read<LocalizationBloc>().state.locale.languageCode;
       final result = await _apiService.getUpdates(lang: lang, includeAll: true);
-      if (result['success'] == true) {
+      if (mounted && result['success'] == true) {
         setState(() {
           _latestUpdates = AppUpdate.fromList(
             (result['updates'] ?? []) as List<dynamic>,
           ).take(3).toList();
         });
       }
-    } catch (e) {
-      // Keep dashboard resilient if the updates feed is unavailable.
+    } catch (_) {
     } finally {
       if (mounted) {
         setState(() => _isLoadingUpdates = false);
@@ -225,10 +212,11 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              onSurface: AppColors.textPrimary,
+            colorScheme: const ColorScheme.dark(
+              primary: Colors.amber,
+              onPrimary: Color(0xFF0F172A),
+              surface: Color(0xFF0F172A),
+              onSurface: Colors.white,
             ),
           ),
           child: child!,
@@ -243,20 +231,41 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : AppColors.textPrimary;
+    final textSecondary = isDark ? Colors.grey[400]! : AppColors.textSecondary;
+    final surfaceColor = isDark ? const Color(0xFF0F172A) : AppColors.surface;
+    final borderColor = isDark ? const Color(0xFF1E293B) : AppColors.border;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: isDark ? const Color(0xFF020617) : AppColors.background,
       appBar: AppBar(
         title: Row(
           children: [
-            Image.asset(AppAssets.logoPath, height: 32, fit: BoxFit.contain),
-            const SizedBox(width: 12),
-            const Text(
-              'Master Control',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.5,
-              ),
+            Image.asset(AppAssets.logoPath, height: 30, fit: BoxFit.contain),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Operations Console',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const Text(
+                  'EXECUTIVE CONTROL',
+                  style: TextStyle(
+                    color: Colors.amber,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 9,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -264,7 +273,7 @@ class _DashboardPageState extends State<DashboardPage> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.calendar_month, color: AppColors.primary),
+            icon: const Icon(Icons.calendar_month, color: Colors.amber),
             onPressed: _selectDateRange,
             tooltip: 'Filter by Date',
           ),
@@ -273,7 +282,7 @@ class _DashboardPageState extends State<DashboardPage> {
               IconButton(
                 icon: const Icon(
                   Icons.notifications_outlined,
-                  color: AppColors.primary,
+                  color: Colors.amber,
                 ),
                 onPressed: () => Navigator.push(
                   context,
@@ -307,12 +316,21 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
             ],
           ),
-          Consumer<AuthProvider>(
-            builder: (context, authProvider, _) {
+          BlocBuilder<AuthBloc, AuthState>(
+            builder: (context, authState) {
+              final adminLabel = authState.userEmail?.isNotEmpty == true
+                  ? authState.userEmail!
+                  : (authState.userName ?? 'Admin');
               return PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: AppColors.primary),
+                icon: const Icon(Icons.more_vert, color: Colors.amber),
                 onSelected: (value) {
-                  if (value == 'logout') authProvider.logout();
+                  if (value == 'logout') {
+                    context.read<AuthBloc>().add(AuthLogoutRequested());
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      AppNavigation.resetToAuth(context);
+                    });
+                  }
                 },
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
                   PopupMenuItem<String>(
@@ -320,13 +338,15 @@ class _DashboardPageState extends State<DashboardPage> {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.person,
-                          color: AppColors.textSecondary,
+                          Icons.admin_panel_settings,
+                          color: Colors.amber,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          authProvider.user?['email'] ?? 'Admin',
-                          style: const TextStyle(color: AppColors.textPrimary),
+                        Expanded(
+                          child: Text(
+                            adminLabel,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
@@ -338,7 +358,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       children: [
                         Icon(Icons.logout, color: Colors.red),
                         SizedBox(width: 8),
-                        Text('Logout', style: TextStyle(color: Colors.red)),
+                        Text('Sign Out', style: TextStyle(color: Colors.red)),
                       ],
                     ),
                   ),
@@ -348,229 +368,228 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _isLoadingAnalytics
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  )
-                : RefreshIndicator(
-                    onRefresh: () async {
-                      await _loadAnalytics();
-                      await _checkPendingApprovals();
-                    },
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                _selectedDateRange == null
-                                    ? 'Overview'
-                                    : '${DateFormat('MMM d').format(_selectedDateRange!.start)} - ${DateFormat('MMM d').format(_selectedDateRange!.end)}',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              if (_selectedDateRange != null)
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() => _selectedDateRange = null);
-                                    _loadAnalytics();
-                                  },
-                                  child: const Text(
-                                    'Reset',
-                                    style: TextStyle(color: AppColors.primary),
-                                  ),
-                                ),
-                            ],
+      body: _isLoadingAnalytics
+          ? const Center(child: CircularProgressIndicator(color: Colors.amber))
+          : RefreshIndicator(
+              color: Colors.amber,
+              onRefresh: () async {
+                await _loadAnalytics();
+                await _loadLatestUpdates();
+                await _checkPendingApprovals();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _selectedDateRange == null
+                              ? 'Overview'
+                              : '${DateFormat('MMM d').format(_selectedDateRange!.start)} - ${DateFormat('MMM d').format(_selectedDateRange!.end)}',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary,
                           ),
-                          const SizedBox(height: 16),
-                          if (_analytics != null)
-                            GridView.count(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              childAspectRatio: 1.2,
-                              children: [
-                                _buildStatCard(
-                                  'Total Leads',
-                                  _analytics?['totalLeads']?.toString() ?? '0',
-                                  AppColors.primary,
-                                  Icons.people,
-                                  hasNew: (_analytics?['leadsToday'] ?? 0) > 0,
-                                ),
-                                _buildStatCard(
-                                  'Approvals',
-                                  _pendingApprovalsCount.toString(),
-                                  Colors.orange,
-                                  Icons.check_circle,
-                                  hasNew: _pendingApprovalsCount > 0,
-                                ),
-                                _buildStatCard(
-                                  'This Month',
-                                  _analytics?['leadsThisMonth']?.toString() ??
-                                      '0',
-                                  AppColors.accentSuccess,
-                                  Icons.trending_up,
-                                ),
-                                _buildStatCard(
-                                  'Visitors',
-                                  _analytics?['totalVisitors']?.toString() ??
-                                      '0',
-                                  AppColors.accentInfo,
-                                  Icons.visibility,
-                                ),
-                              ],
+                        ),
+                        if (_selectedDateRange != null)
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _selectedDateRange = null);
+                              _loadAnalytics();
+                            },
+                            child: const Text(
+                              'Reset',
+                              style: TextStyle(color: Colors.amber),
                             ),
-                          const SizedBox(height: 32),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Latest Updates',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: _loadLatestUpdates,
-                                child: const Text(
-                                  'Refresh',
-                                  style: TextStyle(color: AppColors.primary),
-                                ),
-                              ),
-                            ],
                           ),
-                          const SizedBox(height: 12),
-                          if (_isLoadingUpdates)
-                            const Center(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(vertical: 24),
-                                child: CircularProgressIndicator(
-                                  color: AppColors.primary,
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (_analytics != null)
+                      GridView.count(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        childAspectRatio: 1.2,
+                        children: [
+                          _buildStatCard(
+                            'Total Leads',
+                            _analytics?['totalLeads']?.toString() ?? '0',
+                            Colors.amber,
+                            Icons.people,
+                            surfaceColor: surfaceColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textSecondary: textSecondary,
+                            hasNew: (_analytics?['leadsToday'] ?? 0) > 0,
+                          ),
+                          _buildStatCard(
+                            'Approvals',
+                            _pendingApprovalsCount.toString(),
+                            Colors.orange,
+                            Icons.check_circle,
+                            surfaceColor: surfaceColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textSecondary: textSecondary,
+                            hasNew: _pendingApprovalsCount > 0,
+                          ),
+                          _buildStatCard(
+                            'This Month',
+                            _analytics?['leadsThisMonth']?.toString() ?? '0',
+                            AppColors.accentSuccess,
+                            Icons.trending_up,
+                            surfaceColor: surfaceColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textSecondary: textSecondary,
+                          ),
+                          _buildStatCard(
+                            'Visitors',
+                            _analytics?['totalVisitors']?.toString() ?? '0',
+                            Colors.lightBlueAccent,
+                            Icons.visibility,
+                            surfaceColor: surfaceColor,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textSecondary: textSecondary,
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 32),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Latest Updates',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _loadLatestUpdates,
+                          child: const Text(
+                            'Refresh',
+                            style: TextStyle(color: Colors.amber),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (_isLoadingUpdates)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: CircularProgressIndicator(
+                            color: Colors.amber,
+                          ),
+                        ),
+                      )
+                    else if (_latestUpdates.isEmpty)
+                      Text(
+                        'No published updates yet.',
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      )
+                    else
+                      Column(
+                        children: _latestUpdates.map((update) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: InkWell(
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const UpdatesPage(),
                                 ),
                               ),
-                            )
-                          else if (_latestUpdates.isEmpty)
-                            const Text(
-                              'No published updates yet.',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )
-                          else
-                            Column(
-                              children: _latestUpdates.map((update) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: InkWell(
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const UpdatesPage(),
+                              borderRadius: BorderRadius.circular(18),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: surfaceColor,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 52,
+                                      height: 52,
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Icon(
+                                        Icons.article_outlined,
+                                        color: Colors.amber,
                                       ),
                                     ),
-                                    borderRadius: BorderRadius.circular(18),
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(16),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.surface,
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: AppColors.border,
-                                        ),
-                                      ),
-                                      child: Row(
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Container(
-                                            width: 52,
-                                            height: 52,
-                                            decoration: BoxDecoration(
-                                              color: AppColors.primary
-                                                  .withAlpha(20),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                            child: const Icon(
-                                              Icons.article_outlined,
-                                              color: AppColors.primary,
+                                          Text(
+                                            update.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                              color: textPrimary,
                                             ),
                                           ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  update.title,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.bold,
-                                                    color:
-                                                        AppColors.textPrimary,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  update.category,
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color:
-                                                        AppColors.textSecondary,
-                                                  ),
-                                                ),
-                                              ],
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            update.category,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: textSecondary,
                                             ),
-                                          ),
-                                          const Icon(
-                                            Icons.chevron_right,
-                                            color: AppColors.textSecondary,
                                           ),
                                         ],
                                       ),
                                     ),
-                                  ),
-                                );
-                              }).toList(),
+                                    Icon(
+                                      Icons.chevron_right,
+                                      color: textSecondary,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          const SizedBox(height: 24),
-                          const Text(
-                            'Management',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          _buildActionGrid(),
-                        ],
+                          );
+                        }).toList(),
+                      ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Management',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary,
                       ),
                     ),
-                  ),
-          ),
-          const SizedBox(height: 12),
-          const Center(child: AdBanner()),
-        ],
-      ),
+                    const SizedBox(height: 16),
+                    _buildActionGrid(),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
@@ -579,20 +598,25 @@ class _DashboardPageState extends State<DashboardPage> {
     String value,
     Color color,
     IconData icon, {
+    required Color surfaceColor,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textSecondary,
     bool hasNew = false,
   }) {
     return InkWell(
       onTap: title == 'Approvals'
           ? () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ApprovalsPage()),
-            )
+                context,
+                MaterialPageRoute(builder: (_) => const ApprovalsPage()),
+              )
           : null,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: surfaceColor,
           borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withAlpha(10),
@@ -613,10 +637,10 @@ class _DashboardPageState extends State<DashboardPage> {
                     const Spacer(),
                     Text(
                       value,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: textPrimary,
                       ),
                     ),
                   ],
@@ -624,9 +648,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 const SizedBox(height: 12),
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.textSecondary,
+                    color: textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -663,7 +687,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _buildActionTile(
           'Approvals',
           Icons.fact_check,
-          Colors.orange,
+          Colors.amber,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const ApprovalsPage()),
@@ -672,16 +696,16 @@ class _DashboardPageState extends State<DashboardPage> {
         _buildActionTile(
           'Analytics',
           Icons.analytics,
-          AppColors.primary,
+          Colors.orange,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AnalyticsOverviewPage()),
           ),
         ),
         _buildActionTile(
-          'Leads',
+          'Leads CRM',
           Icons.people,
-          AppColors.accentInfo,
+          Colors.lightBlueAccent,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const LeadsPage()),
@@ -708,7 +732,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _buildActionTile(
           'TP Maps',
           Icons.map_outlined,
-          Colors.indigo,
+          Colors.tealAccent,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const TpMapManagerPage()),
@@ -726,7 +750,7 @@ class _DashboardPageState extends State<DashboardPage> {
         _buildActionTile(
           'Database',
           Icons.storage,
-          Colors.indigo,
+          Colors.indigoAccent,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const DatabaseExplorerPage()),
@@ -747,8 +771,8 @@ class _DashboardPageState extends State<DashboardPage> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         decoration: BoxDecoration(
-          color: color.withAlpha(13),
-          border: Border.all(color: color.withAlpha(25)),
+          color: color.withAlpha(18),
+          border: Border.all(color: color.withAlpha(45)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -757,7 +781,7 @@ class _DashboardPageState extends State<DashboardPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: color.withAlpha(25),
+                color: color.withAlpha(30),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: color, size: 28),

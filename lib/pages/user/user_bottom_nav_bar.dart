@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../updates_page.dart';
-import '../maps_vault_hub_page.dart';
-import '../investor_profile_page.dart';
 import '../../blocs/localization/localization_bloc.dart';
 import '../../blocs/localization/localization_state.dart';
+import '../investor_landing_page.dart';
+import '../investor_profile_page.dart';
+import '../maps_vault_hub_page.dart';
+import '../updates_page.dart';
 
 class UserBottomNavBar extends StatefulWidget {
   final int initialIndex;
@@ -18,6 +19,7 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
   late int _currentIndex;
 
   final List<Widget> _pages = const [
+    InvestorLandingPage(),
     UpdatesPage(),
     MapsVaultHubPage(),
     InvestorProfilePage(),
@@ -26,7 +28,7 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _currentIndex = widget.initialIndex.clamp(0, _pages.length - 1);
   }
 
   @override
@@ -46,7 +48,9 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
               color: isDark ? const Color(0xFF0F172A) : Colors.white,
               border: Border(
                 top: BorderSide(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0),
                   width: 1,
                 ),
               ),
@@ -61,10 +65,14 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
             child: SafeArea(
               child: NavigationBarTheme(
                 data: NavigationBarThemeData(
-                  indicatorColor: const Color(0xFFFF7A00).withValues(alpha: 0.16),
+                  indicatorColor:
+                      const Color(0xFFFF7A00).withValues(alpha: 0.16),
                   iconTheme: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return const IconThemeData(color: Color(0xFFFF7A00), size: 24);
+                      return const IconThemeData(
+                        color: Color(0xFFFF7A00),
+                        size: 24,
+                      );
                     }
                     return IconThemeData(
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -74,14 +82,14 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
                   labelTextStyle: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
                       return const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFFF7A00),
-                        letterSpacing: 0.3,
+                        letterSpacing: 0.2,
                       );
                     }
                     return TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
                     );
@@ -96,6 +104,11 @@ class _UserBottomNavBarState extends State<UserBottomNavBar> {
                     setState(() => _currentIndex = index);
                   },
                   destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.explore_outlined),
+                      selectedIcon: Icon(Icons.explore_rounded),
+                      label: 'Discover',
+                    ),
                     NavigationDestination(
                       icon: Icon(Icons.feed_outlined),
                       selectedIcon: Icon(Icons.feed_rounded),

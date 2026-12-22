@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../blocs/auth/auth_bloc.dart';
 import '../blocs/localization/localization_bloc.dart';
 import '../blocs/localization/localization_state.dart';
 import '../models/app_update.dart';
@@ -29,6 +30,7 @@ import 'privacy_policy_page.dart';
 import 'terms_page.dart';
 import 'settings_page.dart';
 import 'app_exclusive_news_page.dart';
+import 'user/investor_onboarding_setup_page.dart';
 
 class InvestorLandingPage extends StatefulWidget {
   const InvestorLandingPage({super.key});
@@ -43,6 +45,9 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
   List<AppUpdate> _latestInsights = [];
   List<Project> _featuredProjects = [];
   bool _isInsightsLoading = true;
+  bool _onboardingLoaded = false;
+  bool _onboardingCompleted = true;
+  Map<String, dynamic>? _investorPreferences;
 
   // Site visit form state
   final _formKey = GlobalKey<FormState>();
@@ -56,6 +61,7 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
   void initState() {
     super.initState();
     _fetchInsights();
+    _fetchOnboardingStatus();
     _setupNotificationListener();
     _apiService.trackActivity('Investor Home');
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -75,6 +81,7 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
       }
 
       _fetchInsights();
+    _fetchOnboardingStatus();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -166,6 +173,44 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
     } catch (_) {}
   }
 
+  Future<void> _fetchOnboardingStatus() async {
+    try {
+      final cached = await _apiService.getCachedOnboarding();
+      if (mounted && cached != null) {
+        final onboarding = cached['onboarding'];
+        final prefs = cached['preferences'] ?? cached['investor_preferences'];
+        setState(() {
+          _onboardingLoaded = true;
+          _onboardingCompleted =
+              onboarding is Map && onboarding['completedAt'] != null;
+          if (prefs is Map) {
+            _investorPreferences = Map<String, dynamic>.from(prefs);
+          }
+        });
+      }
+      final resp = await _apiService.getUserOnboarding();
+      if (!mounted) return;
+      if (resp['success'] == true) {
+        final onboarding = resp['onboarding'];
+        final prefs = resp['preferences'] ??
+            (onboarding is Map ? onboarding['preferences'] : null);
+        setState(() {
+          _onboardingLoaded = true;
+          _onboardingCompleted =
+              onboarding is Map && onboarding['completedAt'] != null;
+          if (prefs is Map) {
+            _investorPreferences = Map<String, dynamic>.from(prefs);
+          }
+        });
+      } else if (!_onboardingLoaded) {
+        setState(() {
+          _onboardingLoaded = true;
+          _onboardingCompleted = false;
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _fetchInsights() async {
     try {
       final lang = context.read<LocalizationBloc>().state.locale.languageCode;
@@ -210,7 +255,10 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
 
         return Scaffold(
           body: RefreshIndicator(
-            onRefresh: _fetchInsights,
+            onRefresh: () async {
+              await _fetchInsights();
+              await _fetchOnboardingStatus();
+            },
             child: CustomScrollView(
               slivers: [
                 SliverAppBar(
@@ -245,6 +293,10 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        _buildWelcomeAndOnboardingCard(context),
+                        const SizedBox(height: 18),
+                        _buildTpQuickStrip(context),
+                        const SizedBox(height: 22),
                         _buildTrustBanner(context, state),
                         const SizedBox(height: 20),
                         _buildLatestNewsBanner(context),
@@ -422,9 +474,11 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildSectionTitle(
-                              context,
-                              state.translate('featured_insights'),
+                            Expanded(
+                              child: _buildSectionTitle(
+                                context,
+                                state.translate('featured_insights'),
+                              ),
                             ),
                             TextButton(
                               onPressed: () => Navigator.push(
@@ -507,6 +561,166 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildWelcomeAndOnboardingCard(BuildContext context) {
+    final userName = context.watch<AuthBloc>().state.userName ?? 'Investor';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goal = _investorPreferences?['goal']?.toString();
+    final tp = _investorPreferences?['preferredTp']?.toString();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: !_onboardingCompleted
+              ? const Color(0xFFFF7A00).withValues(alpha: 0.45)
+              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: const Color(0xFFFF7A00).withValues(alpha: 0.14),
+                child: const Icon(
+                  Icons.verified_user_rounded,
+                  color: Color(0xFFFF7A00),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome back, $userName',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _onboardingCompleted && goal != null
+                          ? '$goal${tp != null ? ' • $tp' : ''}'
+                          : 'Complete your 60-second investor profile for tailored TP updates',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_onboardingLoaded && !_onboardingCompleted) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  final updated = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => InvestorOnboardingSetupPage(
+                        isEditing: true,
+                        initialPreferences: _investorPreferences,
+                      ),
+                    ),
+                  );
+                  if (updated == true) {
+                    await _fetchOnboardingStatus();
+                  }
+                },
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: const Text('COMPLETE INVESTOR SETUP'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF7A00),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTpQuickStrip(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final items = [
+      ('TP 1–6 Maps', Icons.map_rounded, const TpMapsPage()),
+      ('Clearance Fee', Icons.calculate_rounded, const ClearanceEnginePage()),
+      ('Verified Plots', Icons.landscape_rounded, const PlotsForSalePage()),
+      ('Projects', Icons.apartment_rounded, const ProjectsPage()),
+    ];
+    return SizedBox(
+      height: 82,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => item.$3),
+            ),
+            child: Container(
+              width: 120,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(item.$2, color: const Color(0xFFFF7A00), size: 22),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.$1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1306,7 +1520,7 @@ class _AutoScrollingLogos extends StatefulWidget {
 
 class _AutoScrollingLogosState extends State<_AutoScrollingLogos> {
   final ScrollController _scrollController = ScrollController();
-  bool _isScrolling = false;
+  Timer? _scrollTimer;
 
   @override
   void initState() {
@@ -1317,16 +1531,9 @@ class _AutoScrollingLogosState extends State<_AutoScrollingLogos> {
   }
 
   void _startScrolling() {
-    if (_isScrolling || !mounted) return;
-    _isScrolling = true;
-    _scrollLoop();
-  }
-
-  void _scrollLoop() async {
-    while (_isScrolling && mounted) {
-      await Future.delayed(const Duration(milliseconds: 50));
-      if (!_scrollController.hasClients) continue;
-
+    if (_scrollTimer != null || !mounted) return;
+    _scrollTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (!mounted || !_scrollController.hasClients) return;
       final double maxScroll = _scrollController.position.maxScrollExtent;
       final double currentScroll = _scrollController.position.pixels;
 
@@ -1335,12 +1542,12 @@ class _AutoScrollingLogosState extends State<_AutoScrollingLogos> {
       } else {
         _scrollController.jumpTo(currentScroll + 1.0);
       }
-    }
+    });
   }
 
   @override
   void dispose() {
-    _isScrolling = false;
+    _scrollTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -1377,6 +1584,7 @@ class _HeroSliderState extends State<_HeroSlider>
     with SingleTickerProviderStateMixin {
   final PageController _pageController = PageController();
   late AnimationController _animationController;
+  Timer? _autoScrollTimer;
   int _currentPage = 0;
   final List<String> _images = [
     'assets/images/dholera_landscape_wide.png',
@@ -1398,7 +1606,8 @@ class _HeroSliderState extends State<_HeroSlider>
   }
 
   void _startAutoScroll() {
-    Future.delayed(const Duration(seconds: 5), () {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = Timer(const Duration(seconds: 5), () {
       if (!mounted) return;
       final int nextPage = (_currentPage + 1) % _images.length;
       _pageController.animateToPage(
@@ -1412,6 +1621,7 @@ class _HeroSliderState extends State<_HeroSlider>
 
   @override
   void dispose() {
+    _autoScrollTimer?.cancel();
     _animationController.dispose();
     _pageController.dispose();
     super.dispose();
@@ -1460,93 +1670,102 @@ class _HeroSliderState extends State<_HeroSlider>
         Positioned.fill(
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 40.0,
+              horizontal: 20.0,
+              vertical: 20.0,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(),
-                const Text(
-                  'DHOLERA PLATFORM',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Dholera Platform is a comprehensive application designed for exploring and tracking real estate investments, smart city developments, and infrastructure progress in Dholera SIR.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Row(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final uri = Uri.parse(
-                          "https://wa.me/918200448270?text=Hello%20Owner",
-                        );
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                      ),
-                      icon: const Icon(Icons.chat),
-                      label: const Text(
-                        'Talk to Owner',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                    const Text(
+                      'DHOLERA PLATFORM',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ProjectsPage()),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Dholera Platform is a comprehensive application designed for exploring and tracking real estate investments, smart city developments, and infrastructure progress in Dholera SIR.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13.5,
+                        height: 1.45,
                       ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white, width: 2),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () async {
+                            final uri = Uri.parse(
+                              "https://wa.me/918200448270?text=Hello%20Owner",
+                            );
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+                          icon: const Icon(Icons.chat),
+                          label: const Text(
+                            'Talk to Owner',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ProjectsPage(),
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: Colors.white,
+                              width: 2,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+                          icon: const Icon(Icons.business),
+                          label: const Text(
+                            'View Projects',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
-                      ),
-                      icon: const Icon(Icons.business),
-                      label: const Text(
-                        'View Projects',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-                const Spacer(),
-              ],
+              ),
             ),
           ),
         ),

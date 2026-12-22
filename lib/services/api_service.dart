@@ -65,6 +65,7 @@ class ApiService {
         await _secureStorage.write(key: 'user_email', value: email.trim());
       } else {
         await _secureStorage.delete(key: 'user_email');
+      await _secureStorage.delete(key: 'investor_onboarding_cache');
       }
     } catch (_) {}
   }
@@ -83,10 +84,12 @@ class ApiService {
   Future<void> clearAuthToken() async {
     try {
       await _secureStorage.delete(key: 'auth_token');
+      await _secureStorage.delete(key: 'refresh_token');
       await _secureStorage.delete(key: 'session_cookie');
       await _secureStorage.delete(key: 'user_name');
       await _secureStorage.delete(key: 'user_role');
       await _secureStorage.delete(key: 'user_email');
+      await _secureStorage.delete(key: 'investor_onboarding_cache');
     } catch (e) {
       try {
         await _secureStorage.deleteAll();
@@ -404,6 +407,8 @@ class ApiService {
     required String password,
     bool acceptedTerms = false,
     bool acceptedPrivacy = false,
+    bool dataImprovementConsent = true,
+    String? preferredLanguage,
   }) async {
     return _userAuthPost(ApiConfig.userSignupEndpoint, {
       'name': name,
@@ -412,7 +417,134 @@ class ApiService {
       'password': password,
       'acceptedTerms': acceptedTerms,
       'acceptedPrivacy': acceptedPrivacy,
+      'data_improvement_consent': dataImprovementConsent,
+      if (preferredLanguage != null && preferredLanguage.isNotEmpty)
+        'preferred_language': preferredLanguage,
+      'source': 'App Signup',
     });
+  }
+
+  Future<Map<String, dynamic>> getUserOnboarding() async {
+    try {
+      final token = await getAuthToken();
+      if (token == null || token.isEmpty) {
+        return {'success': false, 'error': 'Not signed in'};
+      }
+      final response = await http
+          .get(
+            Uri.parse(ApiConfig.userOnboardingEndpoint),
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'DholeraApp/1.0',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+      final result = _handleJsonResponse(response);
+      if (result['success'] == true && result['data'] is Map) {
+        final data = Map<String, dynamic>.from(result['data'] as Map);
+        await cacheOnboarding(data);
+        return {'success': true, ...data};
+      }
+      return result;
+    } catch (e) {
+      return _handleRequestError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> updateUserOnboarding({
+    required String goal,
+    required String budgetRange,
+    required String preferredTp,
+    required String horizon,
+    required bool siteVisitInterest,
+    String? preferredLanguage,
+    String? preferredTheme,
+  }) async {
+    try {
+      final token = await getAuthToken();
+      if (token == null || token.isEmpty) {
+        return {
+          'success': false,
+          'error': 'Your session has expired. Please sign in again.',
+        };
+      }
+      final payload = {
+        'goal': goal,
+        'budgetRange': budgetRange,
+        'preferredTp': preferredTp,
+        'horizon': horizon,
+        'siteVisitInterest': siteVisitInterest,
+        if (preferredLanguage != null) 'preferred_language': preferredLanguage,
+        if (preferredTheme != null) 'preferred_theme': preferredTheme,
+      };
+      final response = await http
+          .put(
+            Uri.parse(ApiConfig.userOnboardingEndpoint),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': 'DholeraApp/1.0',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 15));
+      final result = _handleJsonResponse(response);
+      if (result['success'] == true && result['data'] is Map) {
+        final data = Map<String, dynamic>.from(result['data'] as Map);
+        await cacheOnboarding(data);
+        return {'success': true, ...data};
+      }
+      return result;
+    } catch (e) {
+      return _handleRequestError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> updateUserConsent(bool consent) async {
+    try {
+      final token = await getAuthToken();
+      if (token == null || token.isEmpty) {
+        return {'success': false, 'error': 'Your session has expired.'};
+      }
+      final response = await http
+          .patch(
+            Uri.parse(ApiConfig.userConsentEndpoint),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': 'DholeraApp/1.0',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'data_improvement_consent': consent}),
+          )
+          .timeout(const Duration(seconds: 12));
+      return _handleJsonResponse(response);
+    } catch (e) {
+      return _handleRequestError(e);
+    }
+  }
+
+  Future<void> cacheOnboarding(Map<String, dynamic> data) async {
+    try {
+      await _secureStorage.write(
+        key: 'investor_onboarding_cache',
+        value: jsonEncode(data),
+      );
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> getCachedOnboarding() async {
+    try {
+      final raw = await _secureStorage.read(key: 'investor_onboarding_cache');
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<Map<String, dynamic>> userLogin({
@@ -1113,7 +1245,10 @@ class ApiService {
       if (token == null) return {'success': false, 'error': 'Not logged in'};
 
       final headers = await _getMutationHeaders();
-      headers['x-lead-token'] = token;
+      headers['Authorization'] = 'Bearer $token';
+      if (token.startsWith('LT_')) {
+        headers['x-lead-token'] = token;
+      }
 
       final response = await http
           .post(

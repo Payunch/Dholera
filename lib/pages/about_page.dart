@@ -101,10 +101,10 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
+                      const Text(
                         'TRANSPARENCY. VERIFICATION. GROWTH.',
                         style: TextStyle(
-                          color: const Color(0xFFFF7A00),
+                          color: Color(0xFFFF7A00),
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.5,
                           fontSize: 11,
