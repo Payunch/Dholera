@@ -436,6 +436,36 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _launchURL('tel:+918200448270'),
+                                icon: const Icon(Icons.phone_outlined, size: 16),
+                                label: const Text('82004 48270'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _launchURL('tel:+919265496846'),
+                                icon: const Icon(Icons.phone_outlined, size: 16),
+                                label: const Text('92654 96846'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
