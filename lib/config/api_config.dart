@@ -13,9 +13,9 @@ class ApiConfig {
   static const String _overrideBaseUrl =
       String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
-  // Admin WhatsApp / Helpline Numbers for contact
-  static const String adminWhatsApp = '918200448270';
-  static const String adminWhatsAppSecondary = '919265496846';
+  // Main Call & WhatsApp/Chat Numbers
+  static const String adminCallPhone = '+918200448270';
+  static const String adminWhatsApp = '919265496846';
 
   static String get apiBaseUrl {
     if (_overrideBaseUrl.isNotEmpty) {

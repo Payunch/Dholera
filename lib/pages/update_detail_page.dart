@@ -424,7 +424,7 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: () => _launchURL('https://wa.me/918200448270?text=${Uri.encodeComponent("Hi, I read \"${update.title}\" and want official Dholera rate sheets.")}'),
+                            onPressed: () => _launchURL('https://wa.me/919265496846?text=${Uri.encodeComponent("Hi, I read \"${update.title}\" and want official Dholera rate sheets.")}'),
                             icon: const Icon(Icons.chat_bubble_outline, size: 18),
                             label: const Text('WHATSAPP RATES & BROCHURE'),
                             style: ElevatedButton.styleFrom(
@@ -437,34 +437,18 @@ class _UpdateDetailPageState extends State<UpdateDetailPage> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _launchURL('tel:+918200448270'),
-                                icon: const Icon(Icons.phone_outlined, size: 16),
-                                label: const Text('82004 48270'),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
-                                ),
-                              ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _launchURL('tel:+918200448270'),
+                            icon: const Icon(Icons.phone_outlined, size: 16),
+                            label: const Text('CALL DESK: +91 82004 48270'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _launchURL('tel:+919265496846'),
-                                icon: const Icon(Icons.phone_outlined, size: 16),
-                                label: const Text('92654 96846'),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
