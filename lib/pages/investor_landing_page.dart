@@ -49,6 +49,14 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant InvestorLandingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _fetchInsights();
+    }
+  }
+
   void _setupNotificationListener() {
     _notificationSubscription = NotificationService.dataStream.listen((data) {
       if (!mounted) return;
@@ -203,9 +211,13 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
       if (mounted) {
         setState(() {
           if (updatesResponse['success'] == true) {
-            final allUpdates = AppUpdate.fromList(updatesResponse['updates']);
-            _latestInsights =
-                allUpdates.where((u) => u.published).toList();
+            final allUpdates = AppUpdate.fromList(updatesResponse['updates'])
+                .where((u) => u.published)
+                .toList();
+            final daily8Am = allUpdates
+                .where((u) => (u.tags ?? '').contains('exclusive_day_'))
+                .toList();
+            _latestInsights = daily8Am.isNotEmpty ? daily8Am : allUpdates;
             if (_latestInsights.isNotEmpty) {
               _checkAndNotifyNewInsight(_latestInsights.first);
             }
@@ -643,7 +655,11 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const AppExclusiveNewsPage()),
+        MaterialPageRoute(
+          builder: (_) => update != null
+              ? UpdateDetailPage(update: update, isAdmin: false)
+              : const AppExclusiveNewsPage(),
+        ),
       ),
       child: Container(
         width: double.infinity,
@@ -686,7 +702,7 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: const Text(
-                          'LATEST NEWS',
+                          '8 AM DAILY EXCLUSIVE',
                           style: TextStyle(
                             color: Color(0xFFFF7A00),
                             fontSize: 10.5,
