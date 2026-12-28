@@ -140,10 +140,14 @@ class _UserAuthPageState extends State<UserAuthPage> {
         return;
       }
       if (_resetCodeSent) {
-        if (!RegExp(r'^\d{4}$').hasMatch(_password.text) ||
+        final strongPass = RegExp(
+          r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$',
+        );
+        if (!strongPass.hasMatch(_password.text) ||
             _password.text != _confirmPassword.text) {
           setState(() {
-            _error = 'Use matching 4-digit PINs.';
+            _error =
+                'Use matching strong passwords (8+ chars, upper, lower, number, symbol).';
             _loading = false;
           });
           return;
@@ -556,18 +560,14 @@ class _UserAuthPageState extends State<UserAuthPage> {
                           const SizedBox(height: 12),
                           _field(
                             _password,
-                            'PIN (4 DIGITS)',
+                            _resetCodeSent ? 'NEW STRONG PASSWORD' : 'PASSWORD',
                             Icons.lock_outline,
                             secret: _obscurePin,
                             focusNode: _passwordFocus,
-                            keyboard: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(4),
-                            ],
+                            keyboard: TextInputType.visiblePassword,
                             suffixIcon: IconButton(
                               tooltip:
-                                  _obscurePin ? 'Show PIN' : 'Hide PIN',
+                                  _obscurePin ? 'Show password' : 'Hide password',
                               onPressed: () =>
                                   setState(() => _obscurePin = !_obscurePin),
                               icon: Icon(
@@ -582,8 +582,15 @@ class _UserAuthPageState extends State<UserAuthPage> {
                               if (_forgotPassword && !_resetCodeSent) {
                                 return null;
                               }
-                              if (!RegExp(r'^\d{4}$').hasMatch(text)) {
-                                return 'PIN must be exactly 4 digits.';
+                              if (_resetCodeSent) {
+                                final strong = RegExp(
+                                  r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$',
+                                );
+                                if (!strong.hasMatch(text)) {
+                                  return 'Use 8+ chars with upper, lower, number, and symbol.';
+                                }
+                              } else if (text.length < 4 || text.length > 72) {
+                                return 'Enter your password (4-72 chars).';
                               }
                               return null;
                             },
@@ -592,19 +599,15 @@ class _UserAuthPageState extends State<UserAuthPage> {
                             const SizedBox(height: 12),
                             _field(
                               _confirmPassword,
-                              'CONFIRM PIN',
+                              'CONFIRM PASSWORD',
                               Icons.lock_outline,
                               secret: _obscureConfirmPin,
                               focusNode: _confirmPasswordFocus,
-                              keyboard: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(4),
-                              ],
+                              keyboard: TextInputType.visiblePassword,
                               suffixIcon: IconButton(
                                 tooltip: _obscureConfirmPin
-                                    ? 'Show PIN'
-                                    : 'Hide PIN',
+                                    ? 'Show password'
+                                    : 'Hide password',
                                 onPressed: () => setState(
                                   () =>
                                       _obscureConfirmPin = !_obscureConfirmPin,
@@ -619,10 +622,10 @@ class _UserAuthPageState extends State<UserAuthPage> {
                               validator: (value) {
                                 final text = value ?? '';
                                 if (_password.text.isEmpty) {
-                                  return 'Confirm your PIN.';
+                                  return 'Confirm your password.';
                                 }
                                 if (text != _password.text) {
-                                  return 'PINs do not match.';
+                                  return 'Passwords do not match.';
                                 }
                                 return null;
                               },
