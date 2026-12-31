@@ -894,7 +894,7 @@ class ApiService {
   /// through the protected admin endpoint.
   Future<Map<String, dynamic>> getUpdates({
     String? lang,
-    String audience = 'web',
+    String audience = 'app',
     bool includeAll = false,
     bool exclusiveOnly = false,
   }) async {
