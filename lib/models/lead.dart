@@ -35,6 +35,23 @@ class Lead {
   bool get isAppUserSynced =>
       userId != null || source.toLowerCase().contains('app signup');
 
+  int get score {
+    var total = 0;
+    if (verified) total += 20;
+    if (returningVisitor || visitCount > 1) {
+      total += 20 + ((visitCount - 1).clamp(0, 3) * 5);
+    }
+    if (timeSpent >= 120) {
+      total += 15;
+    } else if (timeSpent >= 30) {
+      total += 10;
+    }
+    if (isRegistered || isAppUserSynced) total += 15;
+    if (isPro) total += 15;
+    if (status.toLowerCase() == 'hot') total += 30;
+    return total.clamp(0, 100);
+  }
+
   Lead({
     required this.id,
     this.userId,
