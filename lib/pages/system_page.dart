@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'dart:convert';
 import 'dart:io';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
@@ -15,6 +16,33 @@ class SystemPage extends StatefulWidget {
 class _SystemPageState extends State<SystemPage> {
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
+  Map<String, dynamic>? _serverHealth;
+  bool _loadingHealth = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServerHealth();
+  }
+
+  Future<void> _loadServerHealth() async {
+    if (mounted) setState(() => _loadingHealth = true);
+    try {
+      final headers = await _apiService.getMutationHeaders();
+      final url = Uri.parse('${_apiService.apiBaseUrl}/bi/server-health');
+      final response = await _apiService.apiClient.get(url, headers: headers);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (mounted && decoded is Map<String, dynamic>) {
+          setState(() => _serverHealth = decoded['server'] as Map<String, dynamic>? ?? decoded);
+        }
+      }
+    } catch (_) {
+      // Leave previous state or show unavailable cleanly
+    } finally {
+      if (mounted) setState(() => _loadingHealth = false);
+    }
+  }
 
   Future<void> _exportBackup() async {
     setState(() => _isLoading = true);
@@ -138,6 +166,9 @@ class _SystemPageState extends State<SystemPage> {
         : ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              _buildSectionHeader('OCI Server Health (Jarvis)'),
+              _buildServerHealthCard(),
+              const SizedBox(height: 32),
               _buildSectionHeader('Data Portability'),
               _buildSystemCard(
                 'Full System Backup', 
@@ -185,6 +216,20 @@ class _SystemPageState extends State<SystemPage> {
         title.toUpperCase(),
         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 1.5),
       ),
+    );
+  }
+
+  Widget _buildServerHealthCard() {
+    final status = _serverHealth?['status']?.toString() ?? (_loadingHealth ? 'checking...' : 'unavailable');
+    final disk = _serverHealth?['disk_percent']?.toString() ?? '--';
+    final ram = _serverHealth?['ram_percent']?.toString() ?? '--';
+    final isOk = status == 'ok';
+    return _buildSystemCard(
+      'Jarvis OCI Watchdog (${status.toUpperCase()})',
+      'Disk: $disk% | RAM: $ram% • Tap to refresh live status',
+      isOk ? Icons.verified_user : Icons.monitor_heart,
+      isOk ? Colors.teal : Colors.amber,
+      _loadServerHealth,
     );
   }
 
