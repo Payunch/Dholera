@@ -29,7 +29,7 @@ class _AdminSplashPageState extends State<AdminSplashPage> {
       if (!mounted) return;
 
       await AppUpdateService()
-          .checkForUpdates(context, silent: true, forcePrompt: false);
+          .checkForUpdates(context, silent: true, forcePrompt: true);
       if (!mounted) return;
 
       int waitCount = 0;

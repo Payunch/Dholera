@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:uuid/uuid.dart';
 import '../config/api_config.dart';
+import '../config/app_target.dart';
 
 /// API Service for handling all HTTP requests to the backend with session and security support
 class ApiService {
@@ -604,9 +605,10 @@ class ApiService {
 
   Future<Map<String, dynamic>> getAppInfo() async {
     try {
+      final target = AppTargetConfig.isAdmin ? 'admin' : 'user';
       final response = await _retryIfUnauthorized(() async => await http
           .get(
-            Uri.parse(ApiConfig.appInfoEndpoint),
+            Uri.parse('${ApiConfig.appInfoEndpoint}?target=$target'),
             headers: await _getFetchHeaders(),
           )
           .timeout(const Duration(seconds: 10)));
