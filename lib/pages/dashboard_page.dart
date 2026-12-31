@@ -22,6 +22,7 @@ import 'approvals_page.dart';
 import 'database_explorer_page.dart';
 import 'leads_page.dart';
 import 'pdf_manager_page.dart';
+import 'system_page.dart';
 import 'updates_page.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -754,6 +755,15 @@ class _DashboardPageState extends State<DashboardPage> {
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const DatabaseExplorerPage()),
+          ),
+        ),
+        _buildActionTile(
+          'Jarvis & System',
+          Icons.smart_toy,
+          Colors.teal,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SystemPage()),
           ),
         ),
       ],

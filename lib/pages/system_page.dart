@@ -19,11 +19,20 @@ class _SystemPageState extends State<SystemPage> {
   bool _isLoading = false;
   Map<String, dynamic>? _serverHealth;
   bool _loadingHealth = false;
+  List<Map<String, dynamic>> _jarvisMessages = [];
+  bool _loadingMessages = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadServerHealth());
+    unawaited(_refreshJarvis());
+  }
+
+  Future<void> _refreshJarvis() async {
+    await Future.wait([
+      _loadServerHealth(),
+      _loadJarvisMessages(),
+    ]);
   }
 
   Future<void> _loadServerHealth() async {
@@ -42,6 +51,33 @@ class _SystemPageState extends State<SystemPage> {
       // Leave previous state or show unavailable cleanly
     } finally {
       if (mounted) setState(() => _loadingHealth = false);
+    }
+  }
+
+  Future<void> _loadJarvisMessages() async {
+    if (mounted) setState(() => _loadingMessages = true);
+    try {
+      final headers = await _apiService.getMutationHeaders();
+      final url = Uri.parse('${_apiService.apiBaseUrl}/bi/jarvis-messages?limit=40');
+      final response = await _apiService.apiClient.get(url, headers: headers);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (mounted && decoded is Map<String, dynamic>) {
+          final raw = decoded['messages'];
+          if (raw is List) {
+            setState(() {
+              _jarvisMessages = raw
+                  .whereType<Map>()
+                  .map((m) => Map<String, dynamic>.from(m))
+                  .toList();
+            });
+          }
+        }
+      }
+    } catch (_) {
+      // Leave previous messages cleanly
+    } finally {
+      if (mounted) setState(() => _loadingMessages = false);
     }
   }
 
@@ -164,13 +200,18 @@ class _SystemPageState extends State<SystemPage> {
       ),
       body: _isLoading 
         ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-        : ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              _buildSectionHeader('OCI Server Health (Jarvis)'),
-              _buildServerHealthCard(),
-              const SizedBox(height: 32),
-              _buildSectionHeader('Data Portability'),
+        : RefreshIndicator(
+            onRefresh: _refreshJarvis,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                _buildSectionHeader('OCI Server Health (Jarvis)'),
+                _buildServerHealthCard(),
+                const SizedBox(height: 24),
+                _buildSectionHeader('Jarvis Messages & Reports'),
+                _buildJarvisMessagesSection(),
+                const SizedBox(height: 32),
+                _buildSectionHeader('Data Portability'),
               _buildSystemCard(
                 'Full System Backup', 
                 'Export all leads, sessions, and logs to a JSON file.',
@@ -205,7 +246,8 @@ class _SystemPageState extends State<SystemPage> {
                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('System cache purged.')));
                 }
               ),
-            ],
+              ],
+            ),
           ),
     );
   }
@@ -230,7 +272,115 @@ class _SystemPageState extends State<SystemPage> {
       'Disk: $disk% | RAM: $ram% • Tap to refresh live status',
       isOk ? Icons.verified_user : Icons.monitor_heart,
       isOk ? Colors.teal : Colors.amber,
-      _loadServerHealth,
+      _refreshJarvis,
+    );
+  }
+
+  Widget _buildJarvisMessagesSection() {
+    if (_loadingMessages && _jarvisMessages.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    if (_jarvisMessages.isEmpty) {
+      return Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              const Icon(Icons.smart_toy_outlined, color: Colors.grey),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'No Jarvis reports or alerts recorded yet. Pull down to refresh.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: _loadJarvisMessages,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: _jarvisMessages.map((msg) {
+        final category = (msg['category'] ?? 'info').toString();
+        final title = (msg['title'] ?? 'Jarvis Update').toString();
+        final body = (msg['message'] ?? '').toString();
+        final ts = (msg['timestamp'] ?? '').toString();
+        Color badgeColor = Colors.indigo;
+        IconData icon = Icons.info_outline;
+        if (category == 'report') {
+          badgeColor = Colors.teal;
+          icon = Icons.summarize_outlined;
+        } else if (category == 'auto_heal') {
+          badgeColor = Colors.green;
+          icon = Icons.build_circle_outlined;
+        } else if (category == 'alert' || category == 'web_alert') {
+          badgeColor = Colors.deepOrange;
+          icon = Icons.warning_amber_rounded;
+        }
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          elevation: 0,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: badgeColor, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withAlpha(24),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        category.toUpperCase(),
+                        style: TextStyle(
+                          color: badgeColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (ts.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    ts,
+                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                  ),
+                ],
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    body,
+                    style: const TextStyle(fontSize: 13, height: 1.4),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
