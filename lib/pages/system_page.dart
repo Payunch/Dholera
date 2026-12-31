@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../services/api_service.dart';
@@ -22,7 +23,7 @@ class _SystemPageState extends State<SystemPage> {
   @override
   void initState() {
     super.initState();
-    _loadServerHealth();
+    unawaited(_loadServerHealth());
   }
 
   Future<void> _loadServerHealth() async {
