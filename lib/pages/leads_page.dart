@@ -15,8 +15,46 @@ import '../models/lead.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 
-class LeadsPage extends StatelessWidget {
+class LeadsPage extends StatefulWidget {
   const LeadsPage({super.key});
+
+  @override
+  State<LeadsPage> createState() => _LeadsPageState();
+}
+
+class _LeadsPageState extends State<LeadsPage> {
+  String _filter = 'all';
+
+  List<Lead> _applyFilter(List<Lead> leads) {
+    switch (_filter) {
+      case 'returning':
+        return leads.where((l) => l.returningVisitor || l.visitCount > 1).toList();
+      case 'app':
+        return leads.where((l) => l.isAppUserSynced).toList();
+      case 'hot':
+        return leads.where((l) => l.score >= 50 || l.status.toLowerCase() == 'hot').toList();
+      default:
+        return leads;
+    }
+  }
+
+  Widget _buildFilterChip(String key, String label, int count, bool isDark) {
+    final selected = _filter == key;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text('$label ($count)'),
+        selected: selected,
+        selectedColor: Colors.amber.withValues(alpha: 0.25),
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+          color: selected ? Colors.amber[800] : (isDark ? Colors.white70 : Colors.black87),
+        ),
+        onSelected: (_) => setState(() => _filter = key),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,21 +117,49 @@ class LeadsPage extends StatelessWidget {
             return const Center(child: Text('No leads found in the vault.'));
           }
 
-          return RefreshIndicator(
-            color: Colors.amber,
-            onRefresh: () async {
-              context
-                  .read<LeadsBloc>()
-                  .add(const FetchLeadsRequested(refresh: true));
-            },
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: leads.length,
-              itemBuilder: (context, index) {
-                final lead = leads[index];
-                return _LeadCard(lead: lead);
-              },
-            ),
+          final returningCount =
+              leads.where((l) => l.returningVisitor || l.visitCount > 1).length;
+          final appCount = leads.where((l) => l.isAppUserSynced).length;
+          final hotCount = leads
+              .where((l) => l.score >= 50 || l.status.toLowerCase() == 'hot')
+              .length;
+          final filteredLeads = _applyFilter(leads);
+
+          return Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  children: [
+                    _buildFilterChip('all', 'All', leads.length, isDark),
+                    _buildFilterChip('returning', 'Returning', returningCount, isDark),
+                    _buildFilterChip('app', 'App Users', appCount, isDark),
+                    _buildFilterChip('hot', 'Hot', hotCount, isDark),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  color: Colors.amber,
+                  onRefresh: () async {
+                    context
+                        .read<LeadsBloc>()
+                        .add(const FetchLeadsRequested(refresh: true));
+                  },
+                  child: filteredLeads.isEmpty
+                      ? const Center(child: Text('No leads match this filter.'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filteredLeads.length,
+                          itemBuilder: (context, index) {
+                            final lead = filteredLeads[index];
+                            return _LeadCard(lead: lead);
+                          },
+                        ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -328,6 +394,12 @@ class _LeadCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  if (lead.returningVisitor || lead.visitCount > 1)
+                    _MetaPill(
+                      label: 'RETURNING (${lead.visitCount}x)',
+                      color: Colors.purple,
+                      icon: Icons.repeat_rounded,
+                    ),
                   if (lead.isAppUserSynced)
                     _MetaPill(
                       label: lead.userId != null
