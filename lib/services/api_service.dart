@@ -558,8 +558,16 @@ class ApiService {
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['Accept'] = 'application/json';
       request.headers['User-Agent'] = 'DholeraApp/1.0';
+      final lower = imageFile.path.toLowerCase();
+      final subType = lower.endsWith('.png')
+          ? 'png'
+          : (lower.endsWith('.webp') ? 'webp' : 'jpeg');
       request.files.add(
-        await http.MultipartFile.fromPath('avatar', imageFile.path),
+        await http.MultipartFile.fromPath(
+          'avatar',
+          imageFile.path,
+          contentType: MediaType('image', subType),
+        ),
       );
 
       final streamed = await request.send().timeout(const Duration(seconds: 25));
