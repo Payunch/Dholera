@@ -13,6 +13,7 @@ import '../config/assets.dart';
 import '../models/app_update.dart';
 import '../models/lead.dart';
 import '../services/api_service.dart';
+import '../services/app_update_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import 'admin/project_manager_page.dart';
@@ -53,6 +54,7 @@ class _DashboardPageState extends State<DashboardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _initDashboard();
+        AppUpdateService().checkForUpdates(context, silent: true);
       }
     });
   }
