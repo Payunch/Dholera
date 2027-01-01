@@ -179,6 +179,42 @@ class NotificationService {
     }
   }
 
+  Future<AuthorizationStatus> getAuthorizationStatus() async {
+    try {
+      final settings = await _fcm.getNotificationSettings();
+      return settings.authorizationStatus;
+    } catch (_) {
+      return AuthorizationStatus.notDetermined;
+    }
+  }
+
+  Future<bool> isPermissionGranted() async {
+    final status = await getAuthorizationStatus();
+    return status == AuthorizationStatus.authorized ||
+        status == AuthorizationStatus.provisional;
+  }
+
+  Future<AuthorizationStatus> requestPermissionAndSync() async {
+    final settings = await _fcm.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional) {
+      if (AppTargetConfig.isUser) {
+        try {
+          await _fcm.subscribeToTopic('investors');
+        } catch (e) {
+          if (kDebugMode) print('Subscribe to investors topic error: $e');
+        }
+      }
+      await syncTokenWithBackend();
+    }
+    return settings.authorizationStatus;
+  }
+
   Future<String?> getToken() async {
     try {
       return await _fcm.getToken();

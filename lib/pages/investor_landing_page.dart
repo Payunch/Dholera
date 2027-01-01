@@ -11,9 +11,8 @@ import '../models/app_update.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
 import '../services/notification_service.dart';
-import 'app_exclusive_news_page.dart';
+import '../widgets/notification_opt_in_sheet.dart';
 import 'privacy_policy_page.dart';
-import 'settings_page.dart';
 import 'terms_page.dart';
 import 'update_detail_page.dart';
 import 'updates_page.dart';
@@ -45,6 +44,11 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         AppUpdateService().checkForUpdates(context, silent: true);
+        Future.delayed(const Duration(milliseconds: 1200), () {
+          if (mounted && widget.isActive) {
+            NotificationOptInSheet.showIfNeeded(context);
+          }
+        });
       }
     });
   }
@@ -205,7 +209,6 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
       final updatesResponse = await _apiService.getUpdates(
         lang: lang,
         audience: 'app',
-        exclusiveOnly: true,
       );
 
       if (mounted) {
@@ -213,11 +216,9 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
           if (updatesResponse['success'] == true) {
             final allUpdates = AppUpdate.fromList(updatesResponse['updates'])
                 .where((u) => u.published)
+                .take(7)
                 .toList();
-            final daily8Am = allUpdates
-                .where((u) => (u.tags ?? '').contains('exclusive_day_'))
-                .toList();
-            _latestInsights = daily8Am.isNotEmpty ? daily8Am : allUpdates;
+            _latestInsights = allUpdates;
             if (_latestInsights.isNotEmpty) {
               _checkAndNotifyNewInsight(_latestInsights.first);
             }
@@ -250,18 +251,6 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                   pinned: true,
                   backgroundColor: const Color(0xFF0B132B),
                   foregroundColor: Colors.white,
-                  actions: [
-                    IconButton(
-                      tooltip: 'Settings',
-                      icon: const Icon(Icons.settings_outlined,
-                          color: Colors.white),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const SettingsPage()),
-                      ),
-                    ),
-                  ],
                   flexibleSpace: LayoutBuilder(
                     builder: (context, constraints) {
                       final topPadding = MediaQuery.paddingOf(context).top;
@@ -321,18 +310,18 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                             Expanded(
                               child: _buildSectionTitle(
                                 context,
-                                'Exclusive Content',
+                                "Today's 7 App-First Briefings",
                               ),
                             ),
                             TextButton(
                               onPressed: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => const AppExclusiveNewsPage(),
+                                  builder: (_) => const UpdatesPage(),
                                 ),
                               ),
                               child: const Text(
-                                'SEE ALL',
+                                'VIEW ALL',
                                 style: TextStyle(
                                   color: Color(0xFFFF7A00),
                                   fontWeight: FontWeight.w800,
@@ -342,13 +331,34 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        _buildLatestNewsBanner(context),
-                        if (_latestInsights.length > 1) ...[
-                          const SizedBox(height: 18),
+                        if (_latestInsights.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Text(
+                              'Loading today\'s 7 app-first Dholera briefings...',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.grey[400]
+                                    : Colors.grey[600],
+                              ),
+                            ),
+                          )
+                        else
                           ..._latestInsights
-                              .skip(1)
                               .map((u) => _buildInsightCard(context, u)),
-                        ],
                         const SizedBox(height: 24),
                         Center(
                           child: Wrap(
@@ -642,156 +652,6 @@ class _InvestorLandingPageState extends State<InvestorLandingPage> {
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLatestNewsBanner(BuildContext context) {
-    final update = _latestInsights.isNotEmpty ? _latestInsights.first : null;
-
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => update != null
-              ? UpdateDetailPage(update: update, isAdmin: false)
-              : const AppExclusiveNewsPage(),
-        ),
-      ),
-      child: Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 190),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0B1020), Color(0xFF172554)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.16),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          '8 AM DAILY EXCLUSIVE',
-                          style: TextStyle(
-                            color: Color(0xFFFF7A00),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                      if (update?.isExclusive == true)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'APP ONLY',
-                            style: TextStyle(
-                              color: Colors.amber,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.notifications_active_outlined,
-                  color: Colors.orange.shade200,
-                  size: 20,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              update?.title ?? 'App-Exclusive Dholera Intelligence',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                height: 1.25,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              update == null
-                  ? 'Tap to view priority investor circulars, infrastructure milestones, and market alerts.'
-                  : update.content
-                      .replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ')
-                      .trim(),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.8),
-                fontSize: 13.5,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    update != null
-                        ? DateFormat('dd MMM yyyy').format(update.createdAt)
-                        : 'App-Exclusive Intelligence Feed',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.65),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  color: Color(0xFFFF7A00),
-                ),
-              ],
             ),
           ],
         ),

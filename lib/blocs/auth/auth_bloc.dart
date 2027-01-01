@@ -38,6 +38,7 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
           token: event.token,
           userName: event.userName,
           userEmail: event.userEmail,
+          userAvatarUrl: event.userAvatarUrl,
           role: event.role,
         ),
       );
@@ -72,6 +73,7 @@ class AuthBloc extends HydratedBloc<AuthEvent, AuthState> {
         state.copyWith(
           userName: event.userName,
           userEmail: event.userEmail,
+          userAvatarUrl: event.userAvatarUrl,
         ),
       );
     });

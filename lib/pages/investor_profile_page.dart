@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,7 +17,9 @@ import '../blocs/theme/theme_event.dart';
 import '../blocs/theme/theme_state.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
+import '../services/notification_service.dart';
 import '../theme/board_theme.dart';
+import '../widgets/notification_opt_in_sheet.dart';
 import 'user/investor_onboarding_setup_page.dart';
 
 class InvestorProfilePage extends StatefulWidget {
@@ -32,6 +36,8 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
   bool _onboardingCompleted = false;
   bool _dpdpConsent = true;
   bool _updatingConsent = false;
+  bool _uploadingAvatar = false;
+  bool _notificationsGranted = false;
 
   @override
   void initState() {
@@ -56,13 +62,115 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
       _applyOnboardingData(resp);
     }
     final meResp = await _apiService.getMe(role: 'userInvestor');
+    final notifOk = await NotificationService().isPermissionGranted();
+    if (mounted) {
+      setState(() => _notificationsGranted = notifOk);
+    }
     if (mounted && meResp['success'] == true) {
       final user = meResp['user'] ?? meResp['data'];
-      if (user is Map && user['data_improvement_consent'] is bool) {
-        setState(() {
-          _dpdpConsent = user['data_improvement_consent'] as bool;
-        });
+      if (user is Map) {
+        if (user['data_improvement_consent'] is bool) {
+          setState(() {
+            _dpdpConsent = user['data_improvement_consent'] as bool;
+          });
+        }
+        final remoteName = user['name']?.toString();
+        final remoteEmail = user['email']?.toString();
+        final remoteAvatar = ApiService.resolveMediaUrl(user['avatar_url']?.toString());
+        if (remoteName != null && remoteName.isNotEmpty) {
+          context.read<AuthBloc>().add(
+                AuthProfileUpdated(
+                  userName: remoteName,
+                  userEmail: remoteEmail ?? '',
+                  userAvatarUrl: remoteAvatar,
+                ),
+              );
+        }
       }
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar(BuildContext context) async {
+    if (_uploadingAvatar) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFFFF7A00)),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFFFF7A00)),
+                title: const Text('Take a Photo'),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      setState(() => _uploadingAvatar = true);
+      final res = await _apiService.uploadUserAvatar(File(picked.path));
+      if (!mounted) return;
+
+      if (res['success'] == true) {
+        final avatarUrl = ApiService.resolveMediaUrl(
+          res['avatar_url']?.toString() ?? res['user']?['avatar_url']?.toString(),
+        );
+        final authState = context.read<AuthBloc>().state;
+        context.read<AuthBloc>().add(
+              AuthProfileUpdated(
+                userName: authState.userName ?? 'Investor',
+                userEmail: authState.userEmail ?? '',
+                userAvatarUrl: avatarUrl,
+              ),
+            );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile picture updated!'),
+            backgroundColor: Color(0xFF16A34A),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['error']?.toString() ?? 'Failed to upload profile picture.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not pick image: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
     }
   }
 
@@ -360,11 +468,14 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                                 if (!ctx.mounted) return;
                                 if (res['success'] == true) {
                                   if (mounted) {
+                                    final currentAvatar =
+                                        context.read<AuthBloc>().state.userAvatarUrl;
                                     context.read<AuthBloc>().add(
                                           AuthProfileUpdated(
                                             userName: nameController.text.trim(),
                                             userEmail:
                                                 emailController.text.trim().toLowerCase(),
+                                            userAvatarUrl: currentAvatar,
                                           ),
                                         );
                                   }
@@ -430,6 +541,7 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
     final authState = context.watch<AuthBloc>().state;
     final userName = authState.userName ?? 'Investor';
     final userEmail = authState.userEmail ?? '';
+    final userAvatarUrl = ApiService.resolveMediaUrl(authState.userAvatarUrl);
 
     final initials = userName
         .trim()
@@ -483,16 +595,59 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: const Color(0xFFFF7A00),
-                  child: Text(
-                    initials.isEmpty ? 'U' : initials,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 20,
-                    ),
+                GestureDetector(
+                  onTap: () => _pickAndUploadAvatar(context),
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor: const Color(0xFFFF7A00),
+                        backgroundImage: userAvatarUrl != null
+                            ? NetworkImage(userAvatarUrl)
+                            : null,
+                        child: _uploadingAvatar
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : (userAvatarUrl == null
+                                ? Text(
+                                    initials.isEmpty ? 'U' : initials,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 20,
+                                    ),
+                                  )
+                                : null),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFFF7A00),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 13,
+                            color: Color(0xFFFF7A00),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -562,6 +717,113 @@ class _InvestorProfilePageState extends State<InvestorProfilePage> {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // 1b. 8:00 AM Exclusive Alerts Card
+          InkWell(
+            onTap: () async {
+              if (_notificationsGranted) {
+                await NotificationService().syncTokenWithBackend();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('8:00 AM Dholera alerts are active on this device.'),
+                    backgroundColor: Color(0xFF16A34A),
+                  ),
+                );
+              } else {
+                final enabled = await NotificationOptInSheet.show(context);
+                if (mounted && enabled) {
+                  setState(() => _notificationsGranted = true);
+                }
+              }
+            },
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: _notificationsGranted
+                      ? const Color(0xFF16A34A).withValues(alpha: 0.35)
+                      : const Color(0xFFFF7A00).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: (_notificationsGranted
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFFF7A00))
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _notificationsGranted
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_off_outlined,
+                      size: 20,
+                      color: _notificationsGranted
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFFF7A00),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _notificationsGranted
+                              ? '8:00 AM Exclusive Alerts Active'
+                              : 'Enable 8:00 AM Exclusive Alerts',
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _notificationsGranted
+                              ? 'Receiving 7-day briefings & verified plot updates.'
+                              : 'Tap to allow daily 8 AM Dholera briefings & rate drops.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: (_notificationsGranted
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFFF7A00))
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _notificationsGranted ? 'ON' : 'ENABLE',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: _notificationsGranted
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFFF7A00),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 

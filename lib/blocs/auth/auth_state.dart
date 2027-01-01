@@ -9,6 +9,7 @@ class AuthState extends Equatable {
   final String? token;
   final String? userName;
   final String? userEmail;
+  final String? userAvatarUrl;
 
   const AuthState({
     this.status = AuthStatus.loading,
@@ -16,6 +17,7 @@ class AuthState extends Equatable {
     this.token,
     this.userName,
     this.userEmail,
+    this.userAvatarUrl,
   });
 
   AuthState copyWith({
@@ -24,6 +26,8 @@ class AuthState extends Equatable {
     String? token,
     String? userName,
     String? userEmail,
+    String? userAvatarUrl,
+    bool clearAvatarUrl = false,
   }) {
     return AuthState(
       status: status ?? this.status,
@@ -31,11 +35,12 @@ class AuthState extends Equatable {
       token: token ?? this.token,
       userName: userName ?? this.userName,
       userEmail: userEmail ?? this.userEmail,
+      userAvatarUrl: clearAvatarUrl ? null : (userAvatarUrl ?? this.userAvatarUrl),
     );
   }
 
   @override
-  List<Object?> get props => [status, role, token, userName, userEmail];
+  List<Object?> get props => [status, role, token, userName, userEmail, userAvatarUrl];
 
   Map<String, dynamic> toJson() {
     return {
@@ -44,6 +49,7 @@ class AuthState extends Equatable {
       'token': token,
       'userName': userName,
       'userEmail': userEmail,
+      'userAvatarUrl': userAvatarUrl,
     };
   }
 
@@ -54,6 +60,7 @@ class AuthState extends Equatable {
       token: json['token'] as String?,
       userName: json['userName'] as String?,
       userEmail: json['userEmail'] as String?,
+      userAvatarUrl: json['userAvatarUrl'] as String?,
     );
   }
 }

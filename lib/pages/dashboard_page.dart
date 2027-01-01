@@ -23,6 +23,7 @@ import 'database_explorer_page.dart';
 import 'leads_page.dart';
 import 'pdf_manager_page.dart';
 import 'system_page.dart';
+import 'jarvis_page.dart';
 import 'updates_page.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -758,9 +759,18 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ),
         _buildActionTile(
-          'Jarvis & System',
+          'Jarvis',
           Icons.smart_toy,
           Colors.teal,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const JarvisPage()),
+          ),
+        ),
+        _buildActionTile(
+          'System',
+          Icons.tune_rounded,
+          Colors.blueGrey,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const SystemPage()),

@@ -532,6 +532,43 @@ class ApiService {
       return _handleRequestError(e);
     }
   }
+
+  static String? resolveMediaUrl(String? rawUrl) {
+    if (rawUrl == null) return null;
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    if (trimmed.startsWith('/')) {
+      final origin = ApiConfig.apiBaseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+      return '$origin$trimmed';
+    }
+    return trimmed;
+  }
+
+  Future<Map<String, dynamic>> uploadUserAvatar(File imageFile) async {
+    try {
+      final token = await getAuthToken();
+      if (token == null || token.isEmpty) {
+        return {'success': false, 'error': 'Your session has expired.'};
+      }
+      final uri = Uri.parse('${ApiConfig.apiBaseUrl}/user-auth/avatar');
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+      request.headers['Accept'] = 'application/json';
+      request.headers['User-Agent'] = 'DholeraApp/1.0';
+      request.files.add(
+        await http.MultipartFile.fromPath('avatar', imageFile.path),
+      );
+
+      final streamed = await request.send().timeout(const Duration(seconds: 25));
+      final response = await http.Response.fromStream(streamed);
+      return _handleJsonResponse(response);
+    } catch (e) {
+      return _handleRequestError(e);
+    }
+  }
   Future<Map<String, dynamic>> updateUserConsent(bool consent) async {
     try {
       final token = await getAuthToken();
