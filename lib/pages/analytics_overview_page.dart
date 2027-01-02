@@ -146,6 +146,9 @@ class _AnalyticsOverviewPageState extends State<AnalyticsOverviewPage> {
                   _buildSectionTitle('Business Intelligence (Revenue)'),
                   _buildBIGrid(),
                   const SizedBox(height: 24),
+                  _buildSectionTitle('Returning Visitors (Last Dates)'),
+                  _buildReturningVisitorsCard(),
+                  const SizedBox(height: 24),
                   _buildSectionTitle('Marketing Hub (External)'),
                   _buildMarketingHub(),
                   const SizedBox(height: 24),
@@ -200,6 +203,98 @@ class _AnalyticsOverviewPageState extends State<AnalyticsOverviewPage> {
           Colors.orange
         ),
       ],
+    );
+  }
+
+  Widget _buildReturningVisitorsCard() {
+    if (_loadingBI) {
+      return const Center(child: LinearProgressIndicator());
+    }
+    final summary = _biData?['summary'];
+    final totalReturning = summary?['returningVisitorsCount'] ?? 0;
+    final visitors = (_biData?['returningVisitors'] as List?) ?? const [];
+
+    return _buildCard(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Repeat Leads',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$totalReturning total',
+                  style: const TextStyle(
+                    color: Colors.purple,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (visitors.isEmpty)
+            const Text(
+              'No returning visitors recorded yet.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            )
+          else
+            ...visitors.map((v) {
+              final map = v is Map ? v : <String, dynamic>{};
+              final name = (map['name'] ?? 'Lead').toString();
+              final phone = (map['phone'] ?? '').toString();
+              final visits = map['visit_count'] ?? 1;
+              final rawDt = map['updatedAt']?.toString();
+              final dt = rawDt != null ? DateTime.tryParse(rawDt)?.toLocal() : null;
+              final lastDateStr = dt != null
+                  ? DateFormat('dd MMM yyyy, hh:mm a').format(dt)
+                  : 'Unknown';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.repeat_rounded, color: Colors.purple, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$name ($visits×)',
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                          if (phone.isNotEmpty)
+                            Text(
+                              phone,
+                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      lastDateStr,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.purple,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 

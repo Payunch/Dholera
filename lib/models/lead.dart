@@ -20,6 +20,7 @@ class Lead {
   final bool isRegistered;
   final bool isRead;
   final DateTime createdAt;
+  final DateTime? updatedAt;
 
   final bool isPro;
   final String? browserFingerprint;
@@ -72,6 +73,7 @@ class Lead {
     required this.isRegistered,
     this.isRead = false,
     required this.createdAt,
+    this.updatedAt,
     this.isPro = false,
     this.browserFingerprint,
     this.sessions,
@@ -163,6 +165,11 @@ class Lead {
       createdAt: json['createdAt'] != null
           ? (DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now())
           : DateTime.now(),
+      updatedAt: (json['updatedAt'] ?? json['last_visit'] ?? json['lastSeenAt']) != null
+          ? DateTime.tryParse(
+              (json['updatedAt'] ?? json['last_visit'] ?? json['lastSeenAt']).toString(),
+            )
+          : null,
       isPro: _asBool(json['is_pro']),
       browserFingerprint: json['browserFingerprint']?.toString(),
       sessions: json['sessions'] is List ? json['sessions'] : null,
@@ -234,6 +241,7 @@ class Lead {
       'is_registered': isRegistered,
       'isRead': isRead,
       'createdAt': createdAt.toIso8601String(),
+      if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
       'is_pro': isPro,
       'browserFingerprint': browserFingerprint,
       'sessions': sessions,

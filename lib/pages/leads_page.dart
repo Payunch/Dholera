@@ -380,9 +380,19 @@ class _LeadCard extends StatelessWidget {
                         ),
                         Text(
                           DateFormat('MMM dd, yyyy • hh:mm a')
-                              .format(lead.createdAt),
+                              .format(lead.createdAt.toLocal()),
                           style: TextStyle(fontSize: 12, color: textSecondary),
                         ),
+                        if ((lead.returningVisitor || lead.visitCount > 1) &&
+                            lead.updatedAt != null)
+                          Text(
+                            'Last visit: ${DateFormat('MMM dd, yyyy • hh:mm a').format(lead.updatedAt!.toLocal())}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.purple,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                       ],
                     ),
                   ),
